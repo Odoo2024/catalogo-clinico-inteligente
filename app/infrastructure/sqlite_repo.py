@@ -1,5 +1,9 @@
+import os
 import sqlite3
-from typing import Iterable, List, Optional
+import threading
+import time
+from typing import Iterable, List, Optional, Tuple
+
 from app.domain.interfaces import (
     CatalogReadRepository,
     CatalogWriteRepository,
@@ -8,27 +12,134 @@ from app.domain.interfaces import (
 )
 from app.domain.models import CodigoItem, TipoCatalogo
 
+try:
+    import libsql  # type: ignore
+except ImportError:  # pragma: no cover
+    libsql = None
+
 
 class SqliteCatalogRepository(
     CatalogReadRepository, CatalogWriteRepository, UsageTrackingRepository
 ):
-    def __init__(self, db_path: str, normalizer: TextNormalizer):
+    def __init__(
+        self,
+        db_path: str,
+        normalizer: TextNormalizer,
+        cache_ttl_seconds: float = 120.0,
+    ):
         self.db_path = db_path
         self.normalizer = normalizer
+        self.cache_ttl_seconds = cache_ttl_seconds
+        self._lock = threading.RLock()
+
+        self.turso_url = (os.getenv("TURSO_DATABASE_URL") or "").strip()
+        self.turso_token = (os.getenv("TURSO_AUTH_TOKEN") or "").strip()
+        self._use_turso = bool(self.turso_url and self.turso_token and libsql is not None)
+
+        self._cache_expires_at: float = 0.0
+        self._all_items: List[Tuple[str, str, str, str, str]] = []
+        # tuple: (tipo, codigo, codigo_upper, descripcion, categoria, desc_norm)
+        self._indexed_items: List[Tuple[str, str, str, str, str, str]] = []
+        self._groups_cache: dict = {}
+        self._counts_cache: Optional[dict] = None
+
         self._init_db()
 
-    def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self.db_path)
+    def _connect(self):
+        if self._use_turso:
+            return libsql.connect(self.db_path, sync_url=self.turso_url, auth_token=self.turso_token)
+        conn = sqlite3.connect(self.db_path, timeout=30.0)
         conn.row_factory = sqlite3.Row
         return conn
 
+    def _sync_if_needed(self, conn) -> None:
+        if self._use_turso and hasattr(conn, "sync"):
+            try:
+                conn.sync()
+            except Exception:
+                pass
+
+    def _invalidate_cache(self) -> None:
+        with self._lock:
+            self._cache_expires_at = 0.0
+            self._all_items = []
+            self._indexed_items = []
+            self._groups_cache = {}
+            self._counts_cache = None
+
+    def _refresh_cache_if_needed(self) -> None:
+        now = time.monotonic()
+        with self._lock:
+            if now < self._cache_expires_at and self._indexed_items:
+                return
+
+            with self._connect() as conn:
+                self._sync_if_needed(conn)
+                rows = conn.execute(
+                    """
+                    SELECT tipo, codigo, descripcion, descripcion_normalizada, categoria
+                    FROM codigos
+                    ORDER BY codigo ASC
+                    """
+                ).fetchall()
+
+            indexed: List[Tuple[str, str, str, str, str, str]] = []
+            counts = {"CIE10": 0, "PROCEDIMIENTO": 0}
+            groups_cie10 = set()
+            groups_proc = set()
+            groups_all = set()
+
+            for r in rows:
+                tipo = r[0] if not isinstance(r, sqlite3.Row) else r["tipo"]
+                codigo = r[1] if not isinstance(r, sqlite3.Row) else r["codigo"]
+                desc = r[2] if not isinstance(r, sqlite3.Row) else r["descripcion"]
+                desc_norm = (
+                    (r[3] if not isinstance(r, sqlite3.Row) else r["descripcion_normalizada"])
+                    or self.normalizer.normalize(desc or "")
+                )
+                cat = (
+                    (r[4] if not isinstance(r, sqlite3.Row) else r["categoria"]) or ""
+                ).strip()
+
+                code_str = (codigo or "").strip()
+                code_upper = code_str.upper()
+
+                indexed.append((tipo, code_str, code_upper, desc or "", cat, desc_norm))
+
+                if tipo in counts:
+                    counts[tipo] += 1
+                if cat:
+                    groups_all.add(cat)
+                    if tipo == "CIE10":
+                        groups_cie10.add(cat)
+                    elif tipo == "PROCEDIMIENTO":
+                        groups_proc.add(cat)
+
+            counts["TOTAL"] = counts["CIE10"] + counts["PROCEDIMIENTO"]
+
+            self._indexed_items = indexed
+            self._counts_cache = counts
+            self._groups_cache = {
+                None: sorted(groups_all),
+                "CIE10": sorted(groups_cie10),
+                "PROCEDIMIENTO": sorted(groups_proc),
+            }
+            self._cache_expires_at = now + self.cache_ttl_seconds
+
     def _init_db(self) -> None:
         with self._connect() as conn:
-            conn.executescript(
-                """
-                PRAGMA journal_mode=WAL;
-                PRAGMA synchronous=NORMAL;
+            if not self._use_turso:
+                conn.executescript(
+                    """
+                    PRAGMA journal_mode=WAL;
+                    PRAGMA synchronous=NORMAL;
+                    PRAGMA temp_store=MEMORY;
+                    PRAGMA cache_size=-32000;
+                    """
+                )
 
+            conn.execute(
+                """
                 CREATE TABLE IF NOT EXISTS codigos (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     tipo TEXT NOT NULL CHECK(tipo IN ('CIE10', 'PROCEDIMIENTO')),
@@ -37,118 +148,155 @@ class SqliteCatalogRepository(
                     descripcion_normalizada TEXT NOT NULL,
                     categoria TEXT DEFAULT '',
                     usos INTEGER NOT NULL DEFAULT 0
-                );
-
-                CREATE INDEX IF NOT EXISTS idx_codigos_tipo_codigo
-                    ON codigos(tipo, codigo);
-
-                CREATE INDEX IF NOT EXISTS idx_codigos_categoria
-                    ON codigos(tipo, categoria);
-
-                CREATE VIRTUAL TABLE IF NOT EXISTS codigos_fts USING fts5(
-                    codigo,
-                    descripcion_normalizada,
-                    content='codigos',
-                    content_rowid='id'
-                );
-
-                CREATE TRIGGER IF NOT EXISTS codigos_ai AFTER INSERT ON codigos BEGIN
-                    INSERT INTO codigos_fts(rowid, codigo, descripcion_normalizada)
-                    VALUES (new.id, new.codigo, new.descripcion_normalizada);
-                END;
-
-                CREATE TRIGGER IF NOT EXISTS codigos_ad AFTER DELETE ON codigos BEGIN
-                    INSERT INTO codigos_fts(codigos_fts, rowid, codigo, descripcion_normalizada)
-                    VALUES ('delete', old.id, old.codigo, old.descripcion_normalizada);
-                END;
+                )
                 """
             )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_codigos_tipo_codigo ON codigos(tipo, codigo)"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_codigos_categoria ON codigos(tipo, categoria)"
+            )
 
-            cols = [
-                r["name"] for r in conn.execute("PRAGMA table_info(codigos)").fetchall()
-            ]
-            if "usos" not in cols:
-                conn.execute(
-                    "ALTER TABLE codigos ADD COLUMN usos INTEGER NOT NULL DEFAULT 0"
-                )
+            try:
+                cols_info = conn.execute("PRAGMA table_info(codigos)").fetchall()
+                cols = [
+                    c[1] if not isinstance(c, sqlite3.Row) else c["name"]
+                    for c in cols_info
+                ]
+                if "usos" not in cols:
+                    conn.execute(
+                        "ALTER TABLE codigos ADD COLUMN usos INTEGER NOT NULL DEFAULT 0"
+                    )
+            except Exception:
+                pass
 
             conn.execute(
-                """
-                CREATE INDEX IF NOT EXISTS idx_codigos_usos
-                    ON codigos(tipo, usos DESC)
-                """
+                "CREATE INDEX IF NOT EXISTS idx_codigos_usos ON codigos(tipo, usos DESC)"
             )
+
+            if not self._use_turso:
+                conn.executescript(
+                    """
+                    CREATE VIRTUAL TABLE IF NOT EXISTS codigos_fts USING fts5(
+                        codigo,
+                        descripcion_normalizada,
+                        content='codigos',
+                        content_rowid='id'
+                    );
+
+                    CREATE TRIGGER IF NOT EXISTS codigos_ai AFTER INSERT ON codigos BEGIN
+                        INSERT INTO codigos_fts(rowid, codigo, descripcion_normalizada)
+                        VALUES (new.id, new.codigo, new.descripcion_normalizada);
+                    END;
+
+                    CREATE TRIGGER IF NOT EXISTS codigos_ad AFTER DELETE ON codigos BEGIN
+                        INSERT INTO codigos_fts(codigos_fts, rowid, codigo, descripcion_normalizada)
+                        VALUES ('delete', old.id, old.codigo, old.descripcion_normalizada);
+                    END;
+                    """
+                )
+
+            if self._use_turso and hasattr(conn, "commit"):
+                conn.commit()
 
     def save_batch(
         self, items: Iterable[CodigoItem], tipo: TipoCatalogo, replace: bool = True
     ) -> int:
         items_list = list(items)
-        with self._connect() as conn:
-            existing_uses = {
-                r["codigo"]: r["usos"]
-                for r in conn.execute(
+        with self._lock:
+            with self._connect() as conn:
+                self._sync_if_needed(conn)
+                rows = conn.execute(
                     "SELECT codigo, usos FROM codigos WHERE tipo = ? AND usos > 0",
                     (tipo,),
                 ).fetchall()
-            }
+                existing_uses = {
+                    (r[0] if not isinstance(r, sqlite3.Row) else r["codigo"]): (
+                        r[1] if not isinstance(r, sqlite3.Row) else r["usos"]
+                    )
+                    for r in rows
+                }
 
-            if replace:
-                conn.execute("DELETE FROM codigos WHERE tipo = ?", (tipo,))
-            else:
-                codes = [(tipo, i.codigo) for i in items_list]
+                if replace:
+                    conn.execute("DELETE FROM codigos WHERE tipo = ?", (tipo,))
+                else:
+                    codes = [(tipo, i.codigo) for i in items_list]
+                    conn.executemany(
+                        "DELETE FROM codigos WHERE tipo = ? AND codigo = ?", codes
+                    )
+
                 conn.executemany(
-                    "DELETE FROM codigos WHERE tipo = ? AND codigo = ?", codes
+                    """
+                    INSERT INTO codigos (tipo, codigo, descripcion, descripcion_normalizada, categoria, usos)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    [
+                        (
+                            tipo,
+                            i.codigo,
+                            i.descripcion,
+                            i.descripcion_normalizada,
+                            i.categoria,
+                            existing_uses.get(i.codigo, 0),
+                        )
+                        for i in items_list
+                    ],
                 )
 
-            conn.executemany(
-                """
-                INSERT INTO codigos (tipo, codigo, descripcion, descripcion_normalizada, categoria, usos)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """,
-                [
-                    (
-                        tipo,
-                        i.codigo,
-                        i.descripcion,
-                        i.descripcion_normalizada,
-                        i.categoria,
-                        existing_uses.get(i.codigo, 0),
-                    )
-                    for i in items_list
-                ],
-            )
-            # Reconstruir FTS para asegurar sincronización total tras cargas masivas
-            conn.execute("INSERT INTO codigos_fts(codigos_fts) VALUES('rebuild')")
+                if not self._use_turso:
+                    conn.execute("INSERT INTO codigos_fts(codigos_fts) VALUES('rebuild')")
+
+                if hasattr(conn, "commit"):
+                    conn.commit()
+                self._sync_if_needed(conn)
+
+            self._invalidate_cache()
         return len(items_list)
 
     def clear_by_type(self, tipo: TipoCatalogo) -> None:
-        with self._connect() as conn:
-            conn.execute("DELETE FROM codigos WHERE tipo = ?", (tipo,))
-            conn.execute("INSERT INTO codigos_fts(codigos_fts) VALUES('rebuild')")
+        with self._lock:
+            with self._connect() as conn:
+                self._sync_if_needed(conn)
+                conn.execute("DELETE FROM codigos WHERE tipo = ?", (tipo,))
+                if not self._use_turso:
+                    conn.execute("INSERT INTO codigos_fts(codigos_fts) VALUES('rebuild')")
+                if hasattr(conn, "commit"):
+                    conn.commit()
+                self._sync_if_needed(conn)
+            self._invalidate_cache()
 
     def increment_usage(self, tipo: TipoCatalogo, codigo: str) -> int:
         clean_code = codigo.strip().upper()
-        with self._connect() as conn:
-            conn.execute(
-                """
-                UPDATE codigos
-                SET usos = usos + 1
-                WHERE tipo = ? AND UPPER(codigo) = ?
-                """,
-                (tipo, clean_code),
-            )
-            row = conn.execute(
-                """
-                SELECT usos FROM codigos
-                WHERE tipo = ? AND UPPER(codigo) = ?
-                LIMIT 1
-                """,
-                (tipo, clean_code),
-            ).fetchone()
-        return int(row["usos"]) if row else 0
+        with self._lock:
+            with self._connect() as conn:
+                self._sync_if_needed(conn)
+                conn.execute(
+                    """
+                    UPDATE codigos
+                    SET usos = usos + 1
+                    WHERE tipo = ? AND UPPER(codigo) = ?
+                    """,
+                    (tipo, clean_code),
+                )
+                row = conn.execute(
+                    """
+                    SELECT usos FROM codigos
+                    WHERE tipo = ? AND UPPER(codigo) = ?
+                    LIMIT 1
+                    """,
+                    (tipo, clean_code),
+                ).fetchone()
+                if hasattr(conn, "commit"):
+                    conn.commit()
+                self._sync_if_needed(conn)
+        if not row:
+            return 0
+        return int(row[0] if not isinstance(row, sqlite3.Row) else row["usos"])
 
     def top_used(self, tipo: TipoCatalogo, limit: int = 15) -> List[dict]:
         with self._connect() as conn:
+            self._sync_if_needed(conn)
             rows = conn.execute(
                 """
                 SELECT tipo, codigo, descripcion, categoria, usos
@@ -159,88 +307,39 @@ class SqliteCatalogRepository(
                 """,
                 (tipo, limit),
             ).fetchall()
-        return [
-            {
-                "tipo": r["tipo"],
-                "codigo": r["codigo"],
-                "descripcion": r["descripcion"],
-                "categoria": r["categoria"] or "",
-                "usos": int(r["usos"]),
-            }
-            for r in rows
-        ]
+        result = []
+        for r in rows:
+            if isinstance(r, sqlite3.Row):
+                result.append(
+                    {
+                        "tipo": r["tipo"],
+                        "codigo": r["codigo"],
+                        "descripcion": r["descripcion"],
+                        "categoria": r["categoria"] or "",
+                        "usos": int(r["usos"]),
+                    }
+                )
+            else:
+                result.append(
+                    {
+                        "tipo": r[0],
+                        "codigo": r[1],
+                        "descripcion": r[2],
+                        "categoria": r[3] or "",
+                        "usos": int(r[4]),
+                    }
+                )
+        return result
 
     def list_groups(self, tipo: Optional[TipoCatalogo] = "CIE10") -> List[str]:
-        with self._connect() as conn:
-            if tipo:
-                rows = conn.execute(
-                    """
-                    SELECT DISTINCT categoria
-                    FROM codigos
-                    WHERE tipo = ? AND TRIM(categoria) != ''
-                    ORDER BY categoria ASC
-                    """,
-                    (tipo,),
-                ).fetchall()
-            else:
-                rows = conn.execute(
-                    """
-                    SELECT DISTINCT categoria
-                    FROM codigos
-                    WHERE TRIM(categoria) != ''
-                    ORDER BY categoria ASC
-                    """
-                ).fetchall()
-        return [r["categoria"] for r in rows]
+        self._refresh_cache_if_needed()
+        with self._lock:
+            return list(self._groups_cache.get(tipo, []))
 
     def count_by_type(self) -> dict:
-        with self._connect() as conn:
-            rows = conn.execute(
-                "SELECT tipo, COUNT(*) as total FROM codigos GROUP BY tipo"
-            ).fetchall()
-        counts = {"CIE10": 0, "PROCEDIMIENTO": 0}
-        for r in rows:
-            counts[r["tipo"]] = r["total"]
-        counts["TOTAL"] = counts["CIE10"] + counts["PROCEDIMIENTO"]
-        return counts
-
-    def _fallback_like_search(
-        self,
-        conn: sqlite3.Connection,
-        clean_q: str,
-        tipo: Optional[TipoCatalogo],
-        grupo: Optional[str],
-        limit: int,
-    ) -> List[sqlite3.Row]:
-        tokens = [t for t in clean_q.split(" ") if t]
-        sql = """
-            SELECT tipo, codigo, descripcion, categoria,
-                   CASE
-                       WHEN UPPER(codigo) = ? THEN 0
-                       WHEN UPPER(codigo) LIKE ? THEN 1
-                       ELSE 2
-                   END AS prioridad
-            FROM codigos
-            WHERE 1=1
-        """
-        exact_code = clean_q.upper()
-        params: list = [exact_code, f"{exact_code}%"]
-
-        if tipo:
-            sql += " AND tipo = ?"
-            params.append(tipo)
-        if grupo:
-            sql += " AND categoria = ?"
-            params.append(grupo)
-
-        for tok in tokens:
-            like_tok = f"%{tok}%"
-            sql += " AND (UPPER(codigo) LIKE ? OR descripcion_normalizada LIKE ?)"
-            params.extend([like_tok.upper(), like_tok])
-
-        sql += " ORDER BY prioridad ASC, codigo ASC LIMIT ?"
-        params.append(limit)
-        return conn.execute(sql, params).fetchall()
+        self._refresh_cache_if_needed()
+        with self._lock:
+            return dict(self._counts_cache or {"CIE10": 0, "PROCEDIMIENTO": 0, "TOTAL": 0})
 
     def search(
         self,
@@ -249,67 +348,71 @@ class SqliteCatalogRepository(
         grupo: Optional[str] = None,
         limit: int = 200,
     ) -> List[CodigoItem]:
-        clean_q = self.normalizer.normalize(query)
-        with self._connect() as conn:
-            if not clean_q:
-                sql = "SELECT tipo, codigo, descripcion, categoria FROM codigos WHERE 1=1"
-                params: list = []
-                if tipo:
-                    sql += " AND tipo = ?"
-                    params.append(tipo)
-                if grupo:
-                    sql += " AND categoria = ?"
-                    params.append(grupo)
-                sql += " ORDER BY codigo ASC LIMIT ?"
-                params.append(limit)
-                rows = conn.execute(sql, params).fetchall()
-            else:
-                tokens = [t for t in clean_q.split(" ") if t]
-                fts_query = " AND ".join(f'"{t}"*' for t in tokens)
-                exact_code = clean_q.upper()
+        self._refresh_cache_if_needed()
+        clean_q = self.normalizer.normalize(query or "").strip()
+        clean_group = (grupo or "").strip()
+        exact_code = clean_q.upper()
+        tokens = [t for t in clean_q.split(" ") if t]
+        tokens_upper = [t.upper() for t in tokens]
 
-                sql = """
-                    SELECT c.tipo, c.codigo, c.descripcion, c.categoria,
-                           CASE
-                               WHEN UPPER(c.codigo) = ? THEN 0
-                               WHEN UPPER(c.codigo) LIKE ? THEN 1
-                               ELSE 2
-                           END AS prioridad
-                    FROM codigos_fts f
-                    JOIN codigos c ON c.id = f.rowid
-                    WHERE codigos_fts MATCH ?
-                """
-                params = [exact_code, f"{exact_code}%", fts_query]
-                if tipo:
-                    sql += " AND c.tipo = ?"
-                    params.append(tipo)
-                if grupo:
-                    sql += " AND c.categoria = ?"
-                    params.append(grupo)
+        ranked: List[Tuple[int, str, CodigoItem]] = []
 
-                sql += " ORDER BY prioridad ASC, bm25(codigos_fts) ASC, c.codigo ASC LIMIT ?"
-                params.append(limit)
+        with self._lock:
+            items = self._indexed_items
+            for item_tipo, code, code_upper, desc, cat, desc_norm in items:
+                if tipo and item_tipo != tipo:
+                    continue
+                if clean_group and cat != clean_group:
+                    continue
 
-                try:
-                    rows = conn.execute(sql, params).fetchall()
-                except sqlite3.OperationalError:
-                    rows = []
-
-                if not rows:
-                    rows = self._fallback_like_search(
-                        conn=conn,
-                        clean_q=clean_q,
-                        tipo=tipo,
-                        grupo=grupo,
-                        limit=limit,
+                if not clean_q:
+                    ranked.append(
+                        (
+                            0,
+                            code,
+                            CodigoItem(
+                                tipo=item_tipo,
+                                codigo=code,
+                                descripcion=desc,
+                                categoria=cat,
+                            ),
+                        )
                     )
+                    if len(ranked) >= limit:
+                        break
+                    continue
 
-        return [
-            CodigoItem(
-                tipo=r["tipo"],
-                codigo=r["codigo"],
-                descripcion=r["descripcion"],
-                categoria=r["categoria"] or "",
-            )
-            for r in rows
-        ]
+                matched = True
+                for tok, tok_up in zip(tokens, tokens_upper):
+                    if (tok_up not in code_upper) and (tok not in desc_norm):
+                        matched = False
+                        break
+                if not matched:
+                    continue
+
+                if code_upper == exact_code:
+                    prio = 0
+                elif code_upper.startswith(exact_code):
+                    prio = 1
+                elif desc_norm.startswith(clean_q):
+                    prio = 2
+                else:
+                    prio = 3
+
+                ranked.append(
+                    (
+                        prio,
+                        code,
+                        CodigoItem(
+                            tipo=item_tipo,
+                            codigo=code,
+                            descripcion=desc,
+                            categoria=cat,
+                        ),
+                    )
+                )
+
+        if clean_q:
+            ranked.sort(key=lambda x: (x[0], x[1]))
+
+        return [item for _, _, item in ranked[:limit]]
