@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Catálogo Clínico Inteligente · CIE-10 y CPMS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+      background-image:
+        radial-gradient(at 0% 0%, rgba(13, 148, 136, 0.06) 0px, transparent 50%),
+        radial-gradient(at 100% 0%, rgba(14, 165, 233, 0.06) 0px, transparent 45%);
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-dvh flex flex-col antialiased selection:bg-teal-600 selection:text-white">
+
+  <!-- Navbar Superior Elegante y Responsivo -->
+  <header class="bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 shadow-2xs">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3.5 min-w-0">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-teal-600 to-emerald-600 text-white flex items-center justify-center font-extrabold text-2xl shadow-sm shadow-teal-600/20 shrink-0">
+          +
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="font-extrabold text-base sm:text-xl tracking-tight text-slate-900 truncate">
+              Catálogo Clínico Inteligente
+            </h1>
+            <span class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200/70">
+              <span class="w-1.5 h-1.5 rounded-full bg-teal-500"></span>
+              Referencia HIS
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-500 truncate">
+            Consulta rápida de códigos CIE-10 y Procedimientos CPMS
+          </p>
+        </div>
+      </div>
+
+      <div class="hidden md:flex items-center gap-2 text-xs text-slate-500 bg-slate-100/90 border border-slate-200/70 px-3.5 py-2 rounded-xl tabular-nums shrink-0">
+        <span class="font-semibold text-slate-700">{{ stats.TOTAL }}</span>
+        <span>registros activos</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenedor Principal Adaptable -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 flex-1 space-y-5 sm:space-y-6">
+
+    <!-- Tarjeta de Búsqueda y Filtros -->
+    <section class="bg-white rounded-3xl shadow-xs border border-slate-200/85 p-4 sm:p-6 lg:p-7 space-y-5">
+      <div class="flex flex-col xl:flex-row gap-3.5 items-stretch xl:items-center">
+        <!-- Buscador -->
+        <div class="relative flex-1 min-w-0">
+          <div class="pointer-events-none absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
+            </svg>
+          </div>
+          <input
+            id="searchInput"
+            type="search"
+            placeholder="Buscar por código (ej. A000, 99499) o descripción (ej. telemedicina, colera, faringitis)..."
+            class="w-full pl-11 pr-28 py-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 text-sm sm:text-base text-slate-900 placeholder:text-slate-400 transition"
+            autocomplete="off"
+          />
+          <span
+            id="spinner"
+            class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-teal-700 bg-teal-50 border border-teal-200/80 px-2.5 py-1 rounded-lg"
+          >
+            Buscando...
+          </span>
+        </div>
+
+        <!-- Selector de Catálogo con Color al Pasar Cursor y al Seleccionar -->
+        <div class="grid grid-cols-1 xs:grid-cols-3 sm:grid-cols-3 gap-1.5 bg-slate-100/90 p-1.5 rounded-2xl border border-slate-200/60 shrink-0 tabular-nums">
+          <button
+            type="button"
+            data-tipo="TODOS"
+            class="filter-btn min-h-[42px] px-3.5 py-2 rounded-xl text-xs sm:text-sm transition whitespace-nowrap cursor-pointer"
+          >
+            Todos ({{ stats.TOTAL }})
+          </button>
+          <button
+            type="button"
+            data-tipo="CIE10"
+            class="filter-btn min-h-[42px] px-3.5 py-2 rounded-xl text-xs sm:text-sm transition whitespace-nowrap cursor-pointer"
+          >
+            CIE-10 ({{ stats.CIE10 }})
+          </button>
+          <button
+            type="button"
+            data-tipo="PROCEDIMIENTO"
+            class="filter-btn min-h-[42px] px-3.5 py-2 rounded-xl text-xs sm:text-sm transition whitespace-nowrap cursor-pointer"
+          >
+            CPMS ({{ stats.PROCEDIMIENTO }})
+          </button>
+        </div>
+      </div>
+
+      <!-- Filtro de Grupo y Limpiar -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center pt-4 border-t border-slate-100">
+        <label for="groupSelect" class="md:col-span-3 lg:col-span-2 text-xs sm:text-sm font-semibold text-slate-700">
+          Grupo de enfermedades:
+        </label>
+
+        <div class="md:col-span-6 lg:col-span-8 min-w-0">
+          <select
+            id="groupSelect"
+            class="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white focus:bg-white px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 transition truncate"
+          >
+            <option value="">Todos los grupos de enfermedades</option>
+            {% for g in groups %}
+            <option value="{{ g }}">{{ g }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="md:col-span-3 lg:col-span-2 flex justify-end">
+          <button
+            id="clearFiltersBtn"
+            type="button"
+            class="w-full min-h-[44px] text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl border border-slate-200/90 bg-white hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 active:scale-[0.99] text-slate-700 transition whitespace-nowrap shadow-2xs cursor-pointer"
+          >
+            Limpiar filtros
+          </button>
+        </div>
+      </div>
+
+      <!-- Resumen de Resultados -->
+      <div class="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs sm:text-sm text-slate-500 tabular-nums">
+        <span id="resultCount" class="font-semibold text-slate-700">Cargando resultados...</span>
+        <span class="flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-teal-500"></span>
+          Haz clic en Copiar para llevar el código al portapapeles
+        </span>
+      </div>
+    </section>
+
+    <!-- Catálogo Principal con Paginación de 5 y Desplazadores Pegajosos al Scroll -->
+    <section class="space-y-3.5">
+      <!-- Barra Superior de Paginación -->
+      <div class="flex flex-wrap items-center justify-between gap-3 px-1 tabular-nums">
+        <span id="catalogPageInfoTop" class="text-xs sm:text-sm font-bold text-slate-700">
+          Página 1 de 1 (5 por página)
+        </span>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            class="catalog-prev-btn min-h-[38px] px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-teal-50 hover:border-teal-300 hover:text-teal-700 disabled:opacity-35 disabled:pointer-events-none text-xs sm:text-sm font-semibold text-slate-700 shadow-2xs transition cursor-pointer"
+          >
+            ▲ Subir
+          </button>
+          <button
+            type="button"
+            class="catalog-next-btn min-h-[38px] px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-teal-50 hover:border-teal-300 hover:text-teal-700 disabled:opacity-35 disabled:pointer-events-none text-xs sm:text-sm font-semibold text-slate-700 shadow-2xs transition cursor-pointer"
+          >
+            ▼ Bajar
+          </button>
+        </div>
+      </div>
+
+      <!-- Contenedor con Desplazadores Laterales Sticky (siguen el scroll) -->
+      <div class="flex items-start gap-2.5 lg:gap-3">
+        <div class="hidden lg:flex flex-col sticky top-24 z-10 shrink-0">
+          <button
+            type="button"
+            title="Subir página anterior"
+            aria-label="Subir página anterior"
+            class="catalog-prev-btn h-36 w-11 rounded-2xl border border-slate-200/90 bg-white/95 hover:bg-teal-50 hover:border-teal-300 hover:text-teal-700 disabled:opacity-30 disabled:pointer-events-none text-slate-600 font-bold flex items-center justify-center shadow-sm transition cursor-pointer"
+          >
+            ▲
+          </button>
+        </div>
+
+        <div class="flex-1 min-w-0">
+          <!-- Vista Móvil y Tablet -->
+          <div id="mobileCards" class="grid grid-cols-1 md:grid-cols-2 gap-3.5 lg:hidden"></div>
+
+          <!-- Vista Escritorio -->
+          <div class="hidden lg:block bg-white rounded-3xl border border-slate-200/85 shadow-xs overflow-hidden">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50/90 border-b border-slate-200/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th class="py-4 px-5 w-36">Catálogo</th>
+                  <th class="py-4 px-5 w-36">Código</th>
+                  <th class="py-4 px-5">Descripción, Grupo y Caso Práctico</th>
+                  <th class="py-4 px-5 w-32 text-right">Acción</th>
+                </tr>
+              </thead>
+              <tbody id="desktopTable" class="divide-y divide-slate-100 text-sm sm:text-base"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="hidden lg:flex flex-col sticky top-24 z-10 shrink-0">
+          <button
+            type="button"
+            title="Bajar página siguiente"
+            aria-label="Bajar página siguiente"
+            class="catalog-next-btn h-36 w-11 rounded-2xl border border-slate-200/90 bg-white/95 hover:bg-teal-50 hover:border-teal-300 hover:text-teal-700 disabled:opacity-30 disabled:pointer-events-none text-slate-600 font-bold flex items-center justify-center shadow-sm transition cursor-pointer"
+          >
+            ▼
+          </button>
+        </div>
+      </div>
+
+      <!-- Barra Inferior de Paginación -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 px-1 tabular-nums">
+        <span id="catalogPageInfoBottom" class="text-xs sm:text-sm font-medium text-slate-500">
+          Mostrando 0 de 0 registros
+        </span>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            class="catalog-prev-btn min-h-[40px] px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-teal-50 hover:border-teal-300 hover:text-teal-700 disabled:opacity-35 disabled:pointer-events-none text-xs sm:text-sm font-semibold text-slate-700 shadow-2xs transition cursor-pointer"
+          >
+            ▲ Subir
+          </button>
+          <button
+            type="button"
+            class="catalog-next-btn min-h-[40px] px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-teal-50 hover:border-teal-300 hover:text-teal-700 disabled:opacity-35 disabled:pointer-events-none text-xs sm:text-sm font-semibold text-slate-700 shadow-2xs transition cursor-pointer"
+          >
+            ▼ Bajar
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Estado Vacío -->
+    <div
+      id="emptyState"
+      class="hidden text-center py-16 px-5 bg-white rounded-3xl border border-slate-200/85 shadow-xs"
+    >
+      <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3 text-xl font-bold">
+        ?
+      </div>
+      <p class="text-base font-bold text-slate-800">No se encontraron códigos para tu búsqueda.</p>
+      <p class="text-xs sm:text-sm text-slate-500 mt-1 max-w-md mx-auto">
+        Verifica la ortografía, cambia el grupo de enfermedades o limpia los filtros para explorar el catálogo completo.
+      </p>
+    </div>
+  </main>
+
+  <script>
+    const CATALOG_PAGE_SIZE = 5;
+
+    let allCatalogItems = {{ items_json | tojson }};
+    let currentTipo = 'TODOS';
+    let catalogPage = 1;
+    let debounceTimer = null;
+
+    const searchInput = document.getElementById('searchInput');
+    const groupSelect = document.getElementById('groupSelect');
+    const clearFiltersBtn = document.getElementById('clearFiltersBtn');
+    const mobileCards = document.getElementById('mobileCards');
+    const desktopTable = document.getElementById('desktopTable');
+    const catalogPageInfoTop = document.getElementById('catalogPageInfoTop');
+    const catalogPageInfoBottom = document.getElementById('catalogPageInfoBottom');
+    const catalogPrevBtns = document.querySelectorAll('.catalog-prev-btn');
+    const catalogNextBtns = document.querySelectorAll('.catalog-next-btn');
+    const resultCount = document.getElementById('resultCount');
+    const emptyState = document.getElementById('emptyState');
+    const spinner = document.getElementById('spinner');
+    const filterBtns = document.querySelectorAll('.filter-btn');
+
+    const TAB_THEMES = {
+      TODOS: {
+        active: 'bg-teal-600 text-white font-bold shadow-sm shadow-teal-600/25 ring-1 ring-teal-600',
+        idle: 'text-slate-600 font-semibold hover:bg-teal-50 hover:text-teal-700 hover:ring-1 hover:ring-teal-200/80',
+      },
+      CIE10: {
+        active: 'bg-sky-600 text-white font-bold shadow-sm shadow-sky-600/25 ring-1 ring-sky-600',
+        idle: 'text-slate-600 font-semibold hover:bg-sky-50 hover:text-sky-700 hover:ring-1 hover:ring-sky-200/80',
+      },
+      PROCEDIMIENTO: {
+        active: 'bg-emerald-600 text-white font-bold shadow-sm shadow-emerald-600/25 ring-1 ring-emerald-600',
+        idle: 'text-slate-600 font-semibold hover:bg-emerald-50 hover:text-emerald-700 hover:ring-1 hover:ring-emerald-200/80',
+      },
+    };
+
+    const ALL_THEME_CLASSES = [
+      'bg-teal-600', 'text-white', 'font-bold', 'shadow-sm', 'shadow-teal-600/25', 'ring-1', 'ring-teal-600',
+      'bg-sky-600', 'shadow-sky-600/25', 'ring-sky-600',
+      'bg-emerald-600', 'shadow-emerald-600/25', 'ring-emerald-600',
+      'text-slate-600', 'font-semibold',
+      'hover:bg-teal-50', 'hover:text-teal-700', 'hover:ring-teal-200/80',
+      'hover:bg-sky-50', 'hover:text-sky-700', 'hover:ring-sky-200/80',
+      'hover:bg-emerald-50', 'hover:text-emerald-700', 'hover:ring-emerald-200/80',
+    ];
+
+    function updateFilterTabStyles() {
+      filterBtns.forEach(btn => {
+        const tipo = btn.dataset.tipo;
+        const theme = TAB_THEMES[tipo] || TAB_THEMES.TODOS;
+        const isActive = tipo === currentTipo;
+        btn.classList.remove(...ALL_THEME_CLASSES);
+        const applied = (isActive ? theme.active : theme.idle).split(' ').filter(Boolean);
+        btn.classList.add(...applied);
+      });
+    }
+
+    const CASOS_ESPECIFICOS = {
+      '99499': 'Paciente en puesto de salud rural es evaluado mediante teleconsulta a distancia con médico especialista para definir manejo y tratamiento.',
+      '99499.10': 'Paciente adulto mayor con hipertensión o diabetes realiza seguimiento periódico de presión arterial o glucosa mediante telemonitoreo.',
+      '99499.13': 'Personal de salud del establecimiento participa en sesión de telecapacitación clínica sobre manejo de emergencias o inmunizaciones.',
+      '99499.15': 'Paciente con signos de alerta de accidente cerebrovascular es atendido con apoyo de red de teleictus para evaluación oportuna.',
+      '99499.08': 'Usuario o cuidador recibe orientación en tiempo real (videollamada o llamada en vivo) sobre signos de alarma o cuidados en casa.',
+    };
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str || '';
+      return div.innerHTML;
+    }
+
+    function obtenerCasoPractico(item) {
+      const code = String(item.codigo || '').trim().toUpperCase();
+      if (CASOS_ESPECIFICOS[code]) {
+        return CASOS_ESPECIFICOS[code];
+      }
+
+      const desc = String(item.descripcion || '').trim();
+      const descLower = desc.toLowerCase();
+      const cat = String(item.categoria || '').trim();
+
+      if (item.tipo === 'PROCEDIMIENTO') {
+        if (descLower.includes('vacun') || descLower.includes('inmuniz')) {
+          return `Niño o gestante acude a inmunizaciones y se registra la aplicación de "${descLower}" según esquema vigente.`;
+        }
+        if (descLower.includes('consejer')) {
+          return `Usuario acude a consulta o visita y recibe consejería enfocada en "${descLower}" con registro de orientación y seguimiento.`;
+        }
+        if (descLower.includes('tamiz') || descLower.includes('examen') || descLower.includes('prueba') || descLower.includes('laboratorio')) {
+          return `Paciente en control o evaluación clínica se le realiza "${descLower}" para descartar o confirmar hallazgos sanitarios.`;
+        }
+        return `Durante la atención en el establecimiento se ejecuta "${descLower}" como parte del manejo o control del paciente.`;
+      }
+
+      if (descLower.includes('anemia')) {
+        return `Niño o gestante con hemoglobina baja por debajo del valor de referencia es diagnosticado con "${descLower}" e inicia suplementación y control.`;
+      }
+      if (descLower.includes('diarrea') || descLower.includes('colera') || descLower.includes('gastroenteritis')) {
+        return `Paciente con deposiciones líquidas aumentadas es evaluado por "${descLower}", hidratación oral y vigilancia de signos de deshidratación.`;
+      }
+      if (descLower.includes('faringitis') || descLower.includes('rinofaringitis') || descLower.includes('bronquitis') || descLower.includes('neumonia') || descLower.includes('respirator')) {
+        return `Paciente con síntomas respiratorios (tos, odinofagia o disnea) es diagnosticado con "${descLower}" y se evalúa frecuencia respiratoria y evolución.`;
+      }
+      if (descLower.includes('hipertension')) {
+        return `Adulto con cifras tensionales elevadas en consulta es clasificado con "${descLower}" para control periódico, adherencia y estilos de vida.`;
+      }
+      if (descLower.includes('diabetes')) {
+        return `Paciente con glicemia alterada o diagnóstico previo es atendido por "${descLower}" para control metabólico y prevención de complicaciones.`;
+      }
+      if (descLower.includes('embarazo') || descLower.includes('gestacion') || descLower.includes('parto') || descLower.includes('puerper')) {
+        return `Gestante o puérpera en control prenatal o atención obstétrica presenta "${descLower}" y requiere seguimiento y plan de parto.`;
+      }
+
+      const contextoGrupo = cat ? ` (${cat})` : '';
+      return `Paciente atendido en consulta presenta cuadro compatible con "${descLower}"${contextoGrupo} y se registra el código con su tipo de DX (P/D/R).`;
+    }
+
+    function renderCatalogPage() {
+      const total = allCatalogItems.length;
+      resultCount.textContent = `${total} resultado(s) encontrado(s) · Mostrando ${CATALOG_PAGE_SIZE} por página`;
+
+      if (total === 0) {
+        mobileCards.innerHTML = '';
+        desktopTable.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        catalogPageInfoTop.textContent = 'Página 0 de 0 (5 por página)';
+        catalogPageInfoBottom.textContent = 'Mostrando 0 de 0 registros';
+        catalogPrevBtns.forEach(b => b.disabled = true);
+        catalogNextBtns.forEach(b => b.disabled = true);
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      const totalPages = Math.ceil(total / CATALOG_PAGE_SIZE);
+      catalogPage = Math.min(Math.max(1, catalogPage), totalPages);
+      const start = (catalogPage - 1) * CATALOG_PAGE_SIZE;
+      const end = Math.min(start + CATALOG_PAGE_SIZE, total);
+      const slice = allCatalogItems.slice(start, end);
+
+      catalogPageInfoTop.textContent = `Página ${catalogPage} de ${totalPages} (5 por página)`;
+      catalogPageInfoBottom.textContent = `Mostrando ${start + 1}–${end} de ${total} resultado(s)`;
+      catalogPrevBtns.forEach(b => b.disabled = catalogPage <= 1);
+      catalogNextBtns.forEach(b => b.disabled = catalogPage >= totalPages);
+
+      mobileCards.innerHTML = slice.map(item => {
+        const badge = item.tipo === 'CIE10'
+          ? 'bg-sky-50 text-sky-800 ring-1 ring-sky-200/80'
+          : 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200/80';
+        const caso = obtenerCasoPractico(item);
+        return `
+          <article class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/85 shadow-xs flex flex-col justify-between gap-3.5 transition hover:border-slate-300">
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-3 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase ${badge}">
+                  ${escapeHtml(item.tipo)}
+                </span>
+                <button
+                  type="button"
+                  onclick="copiarCodigo('${escapeHtml(item.tipo)}', '${escapeHtml(item.codigo)}', this)"
+                  class="min-h-[36px] text-xs font-mono font-bold bg-slate-50 hover:bg-teal-600 hover:text-white active:scale-[0.98] text-slate-900 px-3 py-1.5 rounded-xl border border-slate-200/90 transition tabular-nums cursor-pointer"
+                >
+                  ${escapeHtml(item.codigo)} · Copiar
+                </button>
+              </div>
+              <p class="text-sm sm:text-base font-bold text-slate-900 leading-snug">
+                ${escapeHtml(item.descripcion)}
+              </p>
+              <div class="text-xs text-slate-700 bg-gradient-to-r from-teal-50/80 to-sky-50/50 border border-teal-200/60 rounded-xl px-3 py-2 leading-relaxed">
+                <span class="font-bold text-teal-800">Caso práctico:</span> ${escapeHtml(caso)}
+              </div>
+            </div>
+            ${item.categoria ? `
+              <div class="pt-2.5 border-t border-slate-100 text-xs font-medium text-slate-500 leading-snug">
+                ${escapeHtml(item.categoria)}
+              </div>
+            ` : ''}
+          </article>
+        `;
+      }).join('');
+
+      desktopTable.innerHTML = slice.map(item => {
+        const badge = item.tipo === 'CIE10'
+          ? 'bg-sky-50 text-sky-800 ring-1 ring-sky-200/80'
+          : 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200/80';
+        const caso = obtenerCasoPractico(item);
+        return `
+          <tr class="hover:bg-slate-50/80 transition group">
+            <td class="py-4 px-5 align-top">
+              <span class="inline-block px-3 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase ${badge}">
+                ${escapeHtml(item.tipo)}
+              </span>
+            </td>
+            <td class="py-4 px-5 align-top font-mono font-bold text-base text-slate-900 tabular-nums">
+              ${escapeHtml(item.codigo)}
+            </td>
+            <td class="py-4 px-5 align-top space-y-1.5">
+              <div class="text-slate-900 font-bold leading-snug">
+                ${escapeHtml(item.descripcion)}
+              </div>
+              ${item.categoria ? `
+                <div class="text-xs font-medium text-slate-500">
+                  ${escapeHtml(item.categoria)}
+                </div>
+              ` : ''}
+              <div class="text-xs text-slate-700 bg-gradient-to-r from-teal-50/80 to-sky-50/50 border border-teal-200/60 rounded-xl px-3.5 py-2 leading-relaxed">
+                <span class="font-bold text-teal-800">Caso práctico:</span> ${escapeHtml(caso)}
+              </div>
+            </td>
+            <td class="py-4 px-5 align-top text-right">
+              <button
+                type="button"
+                onclick="copiarCodigo('${escapeHtml(item.tipo)}', '${escapeHtml(item.codigo)}', this)"
+                class="min-h-[38px] text-xs sm:text-sm font-semibold px-4 py-2 rounded-xl bg-slate-50 hover:bg-teal-600 hover:text-white active:scale-[0.98] text-slate-800 border border-slate-200/90 shadow-2xs transition cursor-pointer"
+              >
+                Copiar
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function copiarCodigo(tipo, codigo, btn) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try {
+          await navigator.clipboard.writeText(codigo);
+        } catch (_) {}
+      }
+
+      const original = btn.innerText;
+      btn.innerText = '✓ Copiado';
+      btn.classList.add('bg-teal-600', 'text-white', 'border-teal-600');
+      setTimeout(() => {
+        btn.innerText = original;
+        btn.classList.remove('bg-teal-600', 'text-white', 'border-teal-600');
+      }, 1200);
+
+      try {
+        await fetch('/api/uso', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tipo, codigo }),
+        });
+      } catch (_) {}
+    }
+
+    async function buscar() {
+      const q = searchInput.value.trim();
+      const grupo = groupSelect.value;
+      spinner.classList.remove('hidden');
+
+      try {
+        const params = new URLSearchParams({
+          q,
+          tipo: currentTipo,
+          grupo,
+          limit: '200',
+        });
+        const res = await fetch(`/api/buscar?${params.toString()}`);
+        const data = await res.json();
+        allCatalogItems = data.resultados || [];
+        catalogPage = 1;
+        renderCatalogPage();
+      } finally {
+        spinner.classList.add('hidden');
+      }
+    }
+
+    catalogPrevBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        catalogPage = Math.max(1, catalogPage - 1);
+        renderCatalogPage();
+      });
+    });
+    catalogNextBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        catalogPage += 1;
+        renderCatalogPage();
+      });
+    });
+
+    searchInput.addEventListener('input', () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(buscar, 180);
+    });
+
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && searchInput.value) {
+        searchInput.value = '';
+        buscar();
+      }
+    });
+
+    groupSelect.addEventListener('change', buscar);
+
+    clearFiltersBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      groupSelect.value = '';
+      currentTipo = 'TODOS';
+      updateFilterTabStyles();
+      buscar();
+    });
+
+    filterBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentTipo = btn.dataset.tipo;
+        updateFilterTabStyles();
+        if (currentTipo === 'PROCEDIMIENTO') {
+          groupSelect.value = '';
+        }
+        buscar();
+      });
+    });
+
+    updateFilterTabStyles();
+    renderCatalogPage();
+  </script>
+</body>
+</html>

@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel de Administración · Catálogo Clínico</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100/80 text-slate-800 min-h-screen flex flex-col antialiased">
+
+  <!-- Barra Superior -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <button
+          id="mobileMenuBtn"
+          type="button"
+          class="lg:hidden w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-200 transition shrink-0"
+          aria-label="Abrir menú"
+        >
+          ☰
+        </button>
+        <div class="w-10 h-10 rounded-xl bg-teal-500/20 border border-teal-400/30 text-teal-300 flex items-center justify-center text-lg font-bold shrink-0">
+          ⚙
+        </div>
+        <div class="min-w-0">
+          <h1 class="font-bold text-base sm:text-lg leading-tight truncate">
+            Panel de Administración
+          </h1>
+          <p class="text-xs text-slate-400 truncate">
+            Gestión de maestros CIE-10 y CPMS, usuarios y guía HIS
+          </p>
+        </div>
+      </div>
+
+      <a
+        href="/"
+        class="text-xs sm:text-sm font-semibold px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition shrink-0 shadow-xs"
+      >
+        Ver Panel Público →
+      </a>
+    </div>
+  </header>
+
+  <!-- Contenedor Principal con Menú Lateral -->
+  <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex-1 flex flex-col lg:flex-row gap-6 items-start">
+
+    <!-- Menú Lateral (Desktop + Drawer Móvil) -->
+    <aside
+      id="sidebarNav"
+      class="hidden lg:block w-full lg:w-64 shrink-0 bg-white rounded-2xl border border-slate-200/90 shadow-xs p-3 space-y-1.5 lg:sticky lg:top-24"
+    >
+      <div class="px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+        Menú Principal
+      </div>
+
+      <button
+        type="button"
+        data-section="maestros"
+        class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent transition text-left"
+      >
+        <span class="text-base">📥</span>
+        <span>Cargar Maestros</span>
+      </button>
+
+      <button
+        type="button"
+        data-section="usuarios"
+        class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent transition text-left"
+      >
+        <span class="text-base">👥</span>
+        <span>Usuarios</span>
+      </button>
+
+      <button
+        type="button"
+        data-section="manual"
+        class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent transition text-left"
+      >
+        <span class="text-base">📘</span>
+        <span>Manual HIS</span>
+      </button>
+
+      <div class="pt-3 mt-2 border-t border-slate-100 px-3 py-2">
+        <p class="text-[11px] text-slate-400 leading-relaxed">
+          Catálogo activo en SQLite con búsqueda instantánea y contador de uso.
+        </p>
+      </div>
+    </aside>
+
+    <!-- Área de Contenido -->
+    <main class="flex-1 min-w-0 w-full space-y-6">
+
+      <!-- Mensajes de Estado -->
+      {% if msg %}
+      <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3.5 rounded-2xl text-sm font-medium flex items-center gap-2.5 shadow-2xs">
+        <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-xs flex items-center justify-center font-bold shrink-0">✓</span>
+        <span>{{ msg }}</span>
+      </div>
+      {% endif %}
+
+      {% if error %}
+      <div class="bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3.5 rounded-2xl text-sm font-medium flex items-center gap-2.5 shadow-2xs">
+        <span class="w-5 h-5 rounded-full bg-rose-600 text-white text-xs flex items-center justify-center font-bold shrink-0">!</span>
+        <span>{{ error }}</span>
+      </div>
+      {% endif %}
+
+      <!-- KPIs Superiores -->
+      <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Códigos CIE-10</span>
+            <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800">Diagnósticos</span>
+          </div>
+          <p class="text-3xl font-extrabold text-slate-900 mt-2">{{ stats.CIE10 }}</p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Procedimientos</span>
+            <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">CPMS</span>
+          </div>
+          <p class="text-3xl font-extrabold text-slate-900 mt-2">{{ stats.PROCEDIMIENTO }}</p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Publicado</span>
+            <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">SQLite</span>
+          </div>
+          <p class="text-3xl font-extrabold text-teal-600 mt-2">{{ stats.TOTAL }}</p>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SECCIÓN 1: CARGAR MAESTROS                                -->
+      <!-- ========================================================= -->
+      <section id="section-maestros" class="admin-section hidden space-y-6">
+        <form
+          id="uploadForm"
+          action="/admin/subir"
+          method="post"
+          enctype="multipart/form-data"
+          class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 sm:p-6 space-y-6"
+        >
+          <div class="border-b border-slate-100 pb-4">
+            <h2 class="text-lg sm:text-xl font-bold text-slate-900">
+              Subir y Reemplazar Catálogos (.CSV o .XLSX)
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">
+              Selecciona uno o ambos archivos y presiona el botón para <strong class="text-slate-700">reemplazar por completo</strong> el catálogo correspondiente en el panel público.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <!-- Tarjeta 1: CIE-10 -->
+            <div class="rounded-2xl border border-sky-200/80 bg-sky-50/30 p-5 flex flex-col justify-between gap-4">
+              <div class="space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <h3 class="font-bold text-base text-slate-900">1. Archivo CIE-10</h3>
+                  <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800">Diagnósticos</span>
+                </div>
+                <p class="text-xs text-slate-500">Reemplaza todos los códigos CIE-10 actuales.</p>
+
+                <label
+                  for="fileCie10"
+                  class="cursor-pointer block rounded-2xl border-2 border-dashed border-sky-300 bg-white hover:bg-sky-50/60 p-6 text-center transition"
+                >
+                  <div class="text-sm font-bold text-teal-700">↑ CIE-10</div>
+                  <div class="text-xs text-slate-500 mt-1">Elegir o arrastrar archivo (.xlsx, .csv)</div>
+                  <div id="cie10FileBadge" class="hidden mt-3 inline-block text-xs font-semibold bg-sky-100 text-sky-900 px-3 py-1 rounded-full"></div>
+                </label>
+                <input id="fileCie10" name="archivo_cie10" type="file" accept=".xlsx,.xlsm,.csv" class="hidden" />
+              </div>
+
+              <div class="bg-white rounded-xl border border-slate-200/80 p-3.5">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                  Vista Previa CIE-10
+                </div>
+                <div id="cie10Preview" class="text-xs text-slate-500 space-y-1.5">
+                  <p>Sin archivo seleccionado en esta sesión.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tarjeta 2: CPMS -->
+            <div class="rounded-2xl border border-emerald-200/80 bg-emerald-50/30 p-5 flex flex-col justify-between gap-4">
+              <div class="space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <h3 class="font-bold text-base text-slate-900">2. Archivo CPMS</h3>
+                  <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Procedimientos</span>
+                </div>
+                <p class="text-xs text-slate-500">Reemplaza todos los códigos de procedimientos actuales.</p>
+
+                <label
+                  for="fileCpms"
+                  class="cursor-pointer block rounded-2xl border-2 border-dashed border-emerald-300 bg-white hover:bg-emerald-50/60 p-6 text-center transition"
+                >
+                  <div class="text-sm font-bold text-emerald-700">↑ CPMS</div>
+                  <div class="text-xs text-slate-500 mt-1">Elegir o arrastrar archivo (.xlsx, .csv)</div>
+                  <div id="cpmsFileBadge" class="hidden mt-3 inline-block text-xs font-semibold bg-emerald-100 text-emerald-900 px-3 py-1 rounded-full"></div>
+                </label>
+                <input id="fileCpms" name="archivo_cpms" type="file" accept=".xlsx,.xlsm,.csv" class="hidden" />
+              </div>
+
+              <div class="bg-white rounded-xl border border-slate-200/80 p-3.5">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                  Vista Previa CPMS
+                </div>
+                <div id="cpmsPreview" class="text-xs text-slate-500 space-y-1.5">
+                  <p>Sin archivo seleccionado en esta sesión.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p class="text-xs text-slate-500">
+              El archivo que subas reemplazará por completo los registros anteriores de ese catálogo.
+            </p>
+            <button
+              id="submitUploadBtn"
+              type="submit"
+              class="px-5 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold shadow-xs transition shrink-0"
+            >
+              Reemplazar catálogo
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SECCIÓN 2: USUARIOS                                       -->
+      <!-- ========================================================= -->
+      <section id="section-usuarios" class="admin-section hidden space-y-6">
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 sm:p-6 space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div>
+              <h2 class="text-lg sm:text-xl font-bold text-slate-900">Gestión de Usuarios</h2>
+              <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                Administra el personal con acceso al sistema y consulta del catálogo clínico.
+              </p>
+            </div>
+            <span class="text-xs font-semibold px-3 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200/70 self-start sm:self-auto">
+              <span id="userCountLabel">3</span> usuario(s) registrado(s)
+            </span>
+          </div>
+
+          <form id="addUserForm" class="grid grid-cols-1 md:grid-cols-12 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/70">
+            <div class="md:col-span-4">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Nombre completo</label>
+              <input
+                id="newUserName"
+                type="text"
+                required
+                placeholder="Ej. Lic. María Quispe"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+              />
+            </div>
+            <div class="md:col-span-3">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Usuario / DNI</label>
+              <input
+                id="newUserCode"
+                type="text"
+                required
+                placeholder="Ej. mquispe"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+              />
+            </div>
+            <div class="md:col-span-3">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Rol</label>
+              <select
+                id="newUserRole"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+              >
+                <option value="Enfermería / HIS">Enfermería / HIS</option>
+                <option value="Administrador">Administrador</option>
+                <option value="Consulta">Consulta</option>
+              </select>
+            </div>
+            <div class="md:col-span-2 flex items-end">
+              <button
+                type="submit"
+                class="w-full px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold transition"
+              >
+                + Agregar
+              </button>
+            </div>
+          </form>
+
+          <div class="overflow-x-auto rounded-2xl border border-slate-200/80">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-xs uppercase tracking-wider text-slate-500">
+                  <th class="py-3.5 px-4">Nombre</th>
+                  <th class="py-3.5 px-4">Usuario</th>
+                  <th class="py-3.5 px-4">Rol</th>
+                  <th class="py-3.5 px-4">Estado</th>
+                  <th class="py-3.5 px-4 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="usersTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SECCIÓN 3: MANUAL HIS (4 CUADROS + SUBIDA/VER PDF)        -->
+      <!-- ========================================================= -->
+      <section id="section-manual" class="admin-section hidden space-y-6">
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 sm:p-6 space-y-6">
+          <div class="border-b border-slate-100 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 class="text-lg sm:text-xl font-bold text-slate-900">Manual Rápido de Registro HIS</h2>
+              <p class="text-xs sm:text-sm text-slate-500 mt-1">
+                Sube, visualiza o administra los archivos PDF de cada etapa de vida, emergencia, atención obstétrica/RN, estrategias y promoción de la salud.
+              </p>
+            </div>
+            <span class="text-xs font-semibold px-3 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200/70 self-start sm:self-auto">
+              {{ manuals|length }} / 11 PDF(s) cargados
+            </span>
+          </div>
+
+          <!-- Formulario oculto reutilizable para subir PDF de cualquier rubro -->
+          <form
+            id="pdfUploadForm"
+            action="/admin/manuales/subir"
+            method="post"
+            enctype="multipart/form-data"
+            class="hidden"
+          >
+            <input id="pdfTopicKeyInput" type="hidden" name="topic_key" value="" />
+            <input id="pdfFileInput" type="file" name="archivo_pdf" accept="application/pdf,.pdf" />
+          </form>
+
+          <!-- Formulario oculto reutilizable para eliminar PDF -->
+          <form
+            id="pdfDeleteForm"
+            action="/admin/manuales/eliminar"
+            method="post"
+            class="hidden"
+          >
+            <input id="pdfDeleteTopicInput" type="hidden" name="topic_key" value="" />
+          </form>
+
+          <!-- Contenedor con 4 Cuadros Principales -->
+          <div class="rounded-2xl border border-slate-200/90 bg-slate-50/60 p-4 sm:p-5 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <h3 class="text-sm sm:text-base font-bold text-slate-900">
+                Áreas y Etapas de Vida HIS (Archivos PDF)
+              </h3>
+              <span class="text-xs text-slate-500">
+                Haz clic en "Subir PDF" en el rubro deseado o en el nombre para ver su nota rápida
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <!-- Cuadro 1: Etapas de Vida -->
+              <div class="bg-white rounded-2xl border border-sky-200/90 p-4 shadow-2xs space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <h4 class="font-bold text-sm text-slate-900">1. Etapas de Vida</h4>
+                  <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800">4 Etapas</span>
+                </div>
+
+                {% set cuadro1 = [
+                  ("ADOLESCENTE", "Adolescente", "Etapa Adolescente: evaluación integral, tamizajes, consejería y códigos CIE-10 / CPMS."),
+                  ("JOVEN", "Joven", "Etapa Joven: consulta preventiva, tamizajes, salud sexual/reproductiva y tipo DX (P/D/R)."),
+                  ("ADULTO", "Adulto", "Etapa Adulto: control de riesgos, patologías crónicas o agudas, LAB y prestaciones CPMS."),
+                  ("ADULTO_MAYOR", "Adulto Mayor", "Etapa Adulto Mayor: valoración VACAM, diagnóstico CIE-10, LAB y códigos CPMS.")
+                ] %}
+
+                <div class="space-y-2">
+                  {% for key, label, note in cuadro1 %}
+                  {% set pdf = manuals.get(key) %}
+                  <div class="rounded-xl border border-sky-200/80 bg-sky-50/40 px-3 py-2 flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      data-topic="{{ label }}"
+                      data-note="{{ note }}"
+                      class="his-topic-btn text-left text-xs font-bold text-sky-950 hover:text-teal-700 transition truncate flex-1"
+                    >
+                      {{ label }}
+                    </button>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      {% if pdf %}
+                      <a
+                        href="{{ pdf.url }}"
+                        target="_blank"
+                        rel="noopener"
+                        title="{{ pdf.filename }} ({{ pdf.size_kb }} KB)"
+                        class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 transition"
+                      >
+                        Ver PDF
+                      </a>
+                      <button
+                        type="button"
+                        onclick="triggerPdfDelete('{{ key }}', '{{ label }}')"
+                        title="Eliminar PDF"
+                        class="text-[11px] font-semibold px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 transition"
+                      >
+                        ✕
+                      </button>
+                      {% endif %}
+                      <button
+                        type="button"
+                        onclick="triggerPdfUpload('{{ key }}')"
+                        class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-white hover:bg-sky-100 text-sky-900 border border-sky-200 transition"
+                      >
+                        {{ 'Cambiar PDF' if pdf else 'Subir PDF' }}
+                      </button>
+                    </div>
+                  </div>
+                  {% endfor %}
+                </div>
+              </div>
+
+              <!-- Cuadro 2: Emergencia, Parto y RN -->
+              <div class="bg-white rounded-2xl border border-rose-200/90 p-4 shadow-2xs space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <h4 class="font-bold text-sm text-slate-900">2. Emergencia, Parto y RN</h4>
+                  <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800">3 Atenciones</span>
+                </div>
+
+                {% set cuadro2 = [
+                  ("ATENCION_EN_EMERGENCIAS", "Atención en Emergencias", "Atención en Emergencias: motivo/prioridad, diagnóstico principal CIE-10, tipo DX y CPMS."),
+                  ("ATENCION_DE_PARTO", "Atención de Parto", "Atención de Parto: registro obstétrico, códigos CIE-10 maternos y procedimientos CPMS."),
+                  ("ATENCION_INMEDIATA_DEL_RN", "Atención Inmediata del RN", "Atención Inmediata del RN: cuidados inmediatos del recién nacido, LAB y códigos CPMS.")
+                ] %}
+
+                <div class="space-y-2">
+                  {% for key, label, note in cuadro2 %}
+                  {% set pdf = manuals.get(key) %}
+                  <div class="rounded-xl border border-rose-200/80 bg-rose-50/40 px-3 py-2 flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      data-topic="{{ label }}"
+                      data-note="{{ note }}"
+                      class="his-topic-btn text-left text-xs font-bold text-rose-950 hover:text-teal-700 transition truncate flex-1"
+                    >
+                      {{ label }}
+                    </button>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      {% if pdf %}
+                      <a
+                        href="{{ pdf.url }}"
+                        target="_blank"
+                        rel="noopener"
+                        title="{{ pdf.filename }} ({{ pdf.size_kb }} KB)"
+                        class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 transition"
+                      >
+                        Ver PDF
+                      </a>
+                      <button
+                        type="button"
+                        onclick="triggerPdfDelete('{{ key }}', '{{ label }}')"
+                        title="Eliminar PDF"
+                        class="text-[11px] font-semibold px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 transition"
+                      >
+                        ✕
+                      </button>
+                      {% endif %}
+                      <button
+                        type="button"
+                        onclick="triggerPdfUpload('{{ key }}')"
+                        class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-white hover:bg-rose-100 text-rose-900 border border-rose-200 transition"
+                      >
+                        {{ 'Cambiar PDF' if pdf else 'Subir PDF' }}
+                      </button>
+                    </div>
+                  </div>
+                  {% endfor %}
+                </div>
+              </div>
+
+              <!-- Cuadro 3: Inmunizaciones y CRED -->
+              <div class="bg-white rounded-2xl border border-emerald-200/90 p-4 shadow-2xs space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <h4 class="font-bold text-sm text-slate-900">3. Niño: Inmunizaciones y CRED</h4>
+                  <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">2 Servicios</span>
+                </div>
+
+                {% set cuadro3 = [
+                  ("INMUNIZACIONES", "Inmunizaciones", "Inmunizaciones: vacuna aplicada según esquema, dosis en LAB y código CPMS correspondiente."),
+                  ("CRED", "CRED", "CRED: control de crecimiento y desarrollo, evaluación, consejería, LAB y códigos vigentes.")
+                ] %}
+
+                <div class="space-y-2">
+                  {% for key, label, note in cuadro3 %}
+                  {% set pdf = manuals.get(key) %}
+                  <div class="rounded-xl border border-emerald-200/80 bg-emerald-50/40 px-3 py-2 flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      data-topic="{{ label }}"
+                      data-note="{{ note }}"
+                      class="his-topic-btn text-left text-xs font-bold text-emerald-950 hover:text-teal-700 transition truncate flex-1"
+                    >
+                      {{ label }}
+                    </button>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      {% if pdf %}
+                      <a
+                        href="{{ pdf.url }}"
+                        target="_blank"
+                        rel="noopener"
+                        title="{{ pdf.filename }} ({{ pdf.size_kb }} KB)"
+                        class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 transition"
+                      >
+                        Ver PDF
+                      </a>
+                      <button
+                        type="button"
+                        onclick="triggerPdfDelete('{{ key }}', '{{ label }}')"
+                        title="Eliminar PDF"
+                        class="text-[11px] font-semibold px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 transition"
+                      >
+                        ✕
+                      </button>
+                      {% endif %}
+                      <button
+                        type="button"
+                        onclick="triggerPdfUpload('{{ key }}')"
+                        class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-200 transition"
+                      >
+                        {{ 'Cambiar PDF' if pdf else 'Subir PDF' }}
+                      </button>
+                    </div>
+                  </div>
+                  {% endfor %}
+                </div>
+              </div>
+
+              <!-- Cuadro 4: Planificación Familiar y PROMSA -->
+              <div class="bg-white rounded-2xl border border-amber-200/90 p-4 shadow-2xs space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <h4 class="font-bold text-sm text-slate-900">4. Planificación Familiar y PROMSA</h4>
+                  <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">2 Áreas</span>
+                </div>
+
+                {% set cuadro4 = [
+                  ("PLANIFICACION_FAMILIAR", "Planificación Familiar", "Planificación Familiar: consejería, método anticonceptivo, LAB y seguimiento."),
+                  ("PROMSA", "PROMSA", "PROMSA: promoción de la salud, actividades educativas, comunitarias y entornos saludables.")
+                ] %}
+
+                <div class="space-y-2">
+                  {% for key, label, note in cuadro4 %}
+                  {% set pdf = manuals.get(key) %}
+                  <div class="rounded-xl border border-amber-200/80 bg-amber-50/40 px-3 py-2 flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      data-topic="{{ label }}"
+                      data-note="{{ note }}"
+                      class="his-topic-btn text-left text-xs font-bold text-amber-950 hover:text-teal-700 transition truncate flex-1"
+                    >
+                      {{ label }}
+                    </button>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      {% if pdf %}
+                      <a
+                        href="{{ pdf.url }}"
+                        target="_blank"
+                        rel="noopener"
+                        title="{{ pdf.filename }} ({{ pdf.size_kb }} KB)"
+                        class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 transition"
+                      >
+                        Ver PDF
+                      </a>
+                      <button
+                        type="button"
+                        onclick="triggerPdfDelete('{{ key }}', '{{ label }}')"
+                        title="Eliminar PDF"
+                        class="text-[11px] font-semibold px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 transition"
+                      >
+                        ✕
+                      </button>
+                      {% endif %}
+                      <button
+                        type="button"
+                        onclick="triggerPdfUpload('{{ key }}')"
+                        class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100 text-amber-950 border border-amber-200 transition"
+                      >
+                        {{ 'Cambiar PDF' if pdf else 'Subir PDF' }}
+                      </button>
+                    </div>
+                  </div>
+                  {% endfor %}
+                </div>
+              </div>
+            </div>
+
+            <!-- Nota dinámica al seleccionar un rubro -->
+            <div id="hisTopicDetail" class="rounded-xl bg-white border border-slate-200 px-4 py-3 text-xs sm:text-sm text-slate-700">
+              <span class="font-bold text-teal-700">Referencia HIS:</span> Haz clic en cualquier etapa o servicio para ver su nota rápida, o usa <strong>Subir PDF</strong> para adjuntar su manual oficial.
+            </div>
+          </div>
+
+          <!-- Pautas generales -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 space-y-2">
+              <span class="inline-block text-xs font-bold px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-800">
+                Paso 1 · Búsqueda
+              </span>
+              <h3 class="font-bold text-sm text-slate-900">Ubica el código exacto</h3>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                En el panel público puedes buscar por código (ej. <code class="font-mono font-semibold">J00X</code>, <code class="font-mono font-semibold">A000</code>) o por palabras clave sin tildes. Filtra por <strong>CIE-10</strong>, <strong>CPMS</strong> o por grupo de enfermedades.
+              </p>
+            </div>
+
+            <div class="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 space-y-2">
+              <span class="inline-block text-xs font-bold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800">
+                Paso 2 · Tipo de DX
+              </span>
+              <h3 class="font-bold text-sm text-slate-900">Selecciona P, D o R</h3>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                Verifica el tipo de diagnóstico según la atención: <strong>P</strong> (Presuntivo), <strong>D</strong> (Definitivo) o <strong>R</strong> (Repetitivo), manteniendo coherencia entre el diagnóstico principal y los códigos asociados.
+              </p>
+            </div>
+
+            <div class="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 space-y-2">
+              <span class="inline-block text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                Paso 3 · LAB y CPMS
+              </span>
+              <h3 class="font-bold text-sm text-slate-900">Registra valores y prestaciones</h3>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                Anota el valor correspondiente en el campo <strong>LAB</strong> cuando aplique (dosis, edad, resultado o intervención) y asocia los procedimientos <strong>CPMS</strong> ejecutados en la consulta.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    // Navegación del menú lateral
+    const navItems = document.querySelectorAll('.nav-item');
+    const sections = document.querySelectorAll('.admin-section');
+    const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+    const sidebarNav = document.getElementById('sidebarNav');
+    const initialTab = "{{ active_tab }}";
+
+    function activateSection(sectionId) {
+      sections.forEach(sec => {
+        sec.classList.toggle('hidden', sec.id !== `section-${sectionId}`);
+      });
+
+      navItems.forEach(btn => {
+        const isActive = btn.dataset.section === sectionId;
+        btn.classList.toggle('bg-teal-50', isActive);
+        btn.classList.toggle('text-teal-800', isActive);
+        btn.classList.toggle('border-teal-200/80', isActive);
+        btn.classList.toggle('font-semibold', isActive);
+
+        btn.classList.toggle('text-slate-600', !isActive);
+        btn.classList.toggle('hover:bg-slate-100', !isActive);
+        btn.classList.toggle('hover:text-slate-900', !isActive);
+        btn.classList.toggle('border-transparent', !isActive);
+        btn.classList.toggle('font-medium', !isActive);
+      });
+
+      if (window.innerWidth < 1024) {
+        sidebarNav.classList.add('hidden');
+      }
+    }
+
+    navItems.forEach(btn => {
+      btn.addEventListener('click', () => activateSection(btn.dataset.section));
+    });
+
+    mobileMenuBtn.addEventListener('click', () => {
+      sidebarNav.classList.toggle('hidden');
+    });
+
+    activateSection(initialTab);
+
+    // Subir / Eliminar PDF por etapa o área HIS
+    const pdfUploadForm = document.getElementById('pdfUploadForm');
+    const pdfTopicKeyInput = document.getElementById('pdfTopicKeyInput');
+    const pdfFileInput = document.getElementById('pdfFileInput');
+    const pdfDeleteForm = document.getElementById('pdfDeleteForm');
+    const pdfDeleteTopicInput = document.getElementById('pdfDeleteTopicInput');
+
+    window.triggerPdfUpload = function(topicKey) {
+      pdfTopicKeyInput.value = topicKey;
+      pdfFileInput.value = '';
+      pdfFileInput.click();
+    };
+
+    pdfFileInput.addEventListener('change', () => {
+      if (pdfFileInput.files && pdfFileInput.files.length > 0 && pdfTopicKeyInput.value) {
+        pdfUploadForm.submit();
+      }
+    });
+
+    window.triggerPdfDelete = function(topicKey, label) {
+      if (confirm(`¿Eliminar el PDF cargado para "${label}"?`)) {
+        pdfDeleteTopicInput.value = topicKey;
+        pdfDeleteForm.submit();
+      }
+    };
+
+    // Interacción con los 4 cuadros del Manual HIS
+    const topicBtns = document.querySelectorAll('.his-topic-btn');
+    const topicDetail = document.getElementById('hisTopicDetail');
+    topicBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        topicBtns.forEach(b => b.classList.remove('ring-2', 'ring-teal-500'));
+        btn.classList.add('ring-2', 'ring-teal-500');
+        topicDetail.innerHTML = `<span class="font-bold text-slate-900">${btn.dataset.topic}:</span> ${btn.dataset.note}`;
+      });
+    });
+
+    // Vista previa de archivos seleccionados en Cargar Maestros
+    function setupFilePreview(inputId, badgeId, previewId) {
+      const input = document.getElementById(inputId);
+      const badge = document.getElementById(badgeId);
+      const preview = document.getElementById(previewId);
+
+      input.addEventListener('change', () => {
+        const file = input.files && input.files[0];
+        if (!file) {
+          badge.classList.add('hidden');
+          preview.innerHTML = '<p>Sin archivo seleccionado en esta sesión.</p>';
+          return;
+        }
+
+        const sizeKb = (file.size / 1024).toFixed(1);
+        badge.textContent = `${file.name} (${sizeKb} KB)`;
+        badge.classList.remove('hidden');
+
+        if (file.name.toLowerCase().endsWith('.csv')) {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            const lines = String(e.target.result || '')
+              .split(/\r?\n/)
+              .map(l => l.trim())
+              .filter(Boolean)
+              .slice(0, 4);
+            preview.innerHTML = lines.length
+              ? lines.map(l => `<div class="truncate border-b border-slate-100 pb-1">${l}</div>`).join('')
+              : '<p>Archivo CSV listo para cargar.</p>';
+          };
+          reader.readAsText(file.slice(0, 4096));
+        } else {
+          preview.innerHTML = `<p class="text-slate-700 font-medium">Archivo Excel listo para procesar al reemplazar el catálogo.</p>`;
+        }
+      });
+    }
+
+    setupFilePreview('fileCie10', 'cie10FileBadge', 'cie10Preview');
+    setupFilePreview('fileCpms', 'cpmsFileBadge', 'cpmsPreview');
+
+    const uploadForm = document.getElementById('uploadForm');
+    const submitUploadBtn = document.getElementById('submitUploadBtn');
+    uploadForm.addEventListener('submit', () => {
+      submitUploadBtn.disabled = true;
+      submitUploadBtn.textContent = 'Reemplazando catálogo...';
+      submitUploadBtn.classList.add('opacity-75', 'cursor-not-allowed');
+    });
+
+    // Gestión de Usuarios en el panel
+    let users = [
+      { id: 1, name: 'Rebeca Poma Yauri', username: 'rpoma', role: 'Administrador', active: true },
+      { id: 2, name: 'Personal HIS Establecimiento', username: 'his_ps', role: 'Enfermería / HIS', active: true },
+      { id: 3, name: 'Consulta Clínica', username: 'consulta', role: 'Consulta', active: true },
+    ];
+
+    const usersTableBody = document.getElementById('usersTableBody');
+    const userCountLabel = document.getElementById('userCountLabel');
+    const addUserForm = document.getElementById('addUserForm');
+
+    function renderUsers() {
+      userCountLabel.textContent = String(users.length);
+      usersTableBody.innerHTML = users.map(u => {
+        const statusBadge = u.active
+          ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">Activo</span>'
+          : '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-200 text-slate-600">Inactivo</span>';
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="py-3 px-4 font-semibold text-slate-900">${u.name}</td>
+            <td class="py-3 px-4 font-mono text-xs text-slate-600">${u.username}</td>
+            <td class="py-3 px-4 text-slate-700">${u.role}</td>
+            <td class="py-3 px-4">${statusBadge}</td>
+            <td class="py-3 px-4 text-right space-x-2">
+              <button
+                type="button"
+                onclick="toggleUser(${u.id})"
+                class="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+              >
+                ${u.active ? 'Desactivar' : 'Activar'}
+              </button>
+              <button
+                type="button"
+                onclick="deleteUser(${u.id})"
+                class="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 transition"
+              >
+                Eliminar
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    window.toggleUser = function(id) {
+      users = users.map(u => u.id === id ? { ...u, active: !u.active } : u);
+      renderUsers();
+    };
+
+    window.deleteUser = function(id) {
+      users = users.filter(u => u.id !== id);
+      renderUsers();
+    };
+
+    addUserForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('newUserName').value.trim();
+      const username = document.getElementById('newUserCode').value.trim();
+      const role = document.getElementById('newUserRole').value;
+      if (!name || !username) return;
+
+      users.push({
+        id: Date.now(),
+        name,
+        username,
+        role,
+        active: true,
+      });
+      addUserForm.reset();
+      renderUsers();
+    });
+
+    renderUsers();
+  </script>
+</body>
+</html>
