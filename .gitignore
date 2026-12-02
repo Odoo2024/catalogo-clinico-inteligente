@@ -7,3 +7,12 @@ data/
 *.db
 *.sqlite
 *.sqlite3
+
+# Réplicas locales Turso / libSQL — nunca al repo
+*.turso_replica
+*.turso_replica-info
+*.turso_replica-wal
+*.turso_replica-shm
+*.db-info
+*.db-wal
+*.db-shm

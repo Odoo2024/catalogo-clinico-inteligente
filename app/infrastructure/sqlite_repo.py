@@ -18,6 +18,13 @@ except ImportError:  # pragma: no cover
     libsql = None
 
 
+def _env_flag(name: str, default: bool = True) -> bool:
+    raw = (os.getenv(name) or "").strip().lower()
+    if not raw:
+        return default
+    return raw in ("1", "true", "yes", "on", "si", "sí")
+
+
 class SqliteCatalogRepository(
     CatalogReadRepository, CatalogWriteRepository, UsageTrackingRepository
 ):
@@ -36,34 +43,72 @@ class SqliteCatalogRepository(
         self.turso_token = (os.getenv("TURSO_AUTH_TOKEN") or "").strip()
         self._use_turso = bool(self.turso_url and self.turso_token and libsql is not None)
 
+        # TURSO_LOCAL_REPLICA=0 -> conexión remota directa (recomendado en Render Free).
+        # TURSO_LOCAL_REPLICA=1 (default) -> réplica local + sync (requiere disco persistente).
+        self._use_local_replica = _env_flag("TURSO_LOCAL_REPLICA", default=True)
+
         self._cache_expires_at: float = 0.0
         self._indexed_items: List[Tuple[str, str, str, str, str, str]] = []
         self._groups_cache: dict = {}
         self._counts_cache: Optional[dict] = None
 
         self._ensure_parent_dir(self.db_path)
+        self._reset_local_replica_if_corrupt()
         self._init_db()
 
+    # ------------------------------------------------------------------ helpers
     def _ensure_parent_dir(self, path: str) -> None:
         parent = os.path.dirname(path)
         if parent:
             os.makedirs(parent, exist_ok=True)
 
+    def _replica_path(self) -> str:
+        return f"{self.db_path}.turso_replica"
+
+    def _reset_local_replica_if_corrupt(self) -> None:
+        """
+        Evita: 'invalid local state: db file exists but metadata file does not'.
+        Si existe el .turso_replica pero falta su -info, borramos todos los
+        archivos hermanos para forzar un bootstrap limpio desde Turso.
+        """
+        if not (self._use_turso and self._use_local_replica):
+            return
+        replica = self._replica_path()
+        info = f"{replica}-info"
+        if os.path.exists(replica) and not os.path.exists(info):
+            for suffix in ("", "-info", "-wal", "-shm"):
+                p = replica + suffix
+                try:
+                    if os.path.exists(p):
+                        os.remove(p)
+                except OSError:
+                    pass
+
     def _connect(self):
         if self._use_turso:
-            replica_path = f"{self.db_path}.turso_replica"
-            self._ensure_parent_dir(replica_path)
-            return libsql.connect(
-                replica_path,
-                sync_url=self.turso_url,
-                auth_token=self.turso_token,
-            )
+            if self._use_local_replica:
+                replica_path = self._replica_path()
+                self._ensure_parent_dir(replica_path)
+                return libsql.connect(
+                    replica_path,
+                    sync_url=self.turso_url,
+                    auth_token=self.turso_token,
+                )
+            # Conexión remota directa, sin réplica local en disco.
+            try:
+                return libsql.connect(
+                    database=self.turso_url,
+                    auth_token=self.turso_token,
+                )
+            except TypeError:
+                # Compatibilidad con firmas antiguas de libsql-client.
+                return libsql.connect(self.turso_url, auth_token=self.turso_token)
         conn = sqlite3.connect(self.db_path, timeout=30.0)
         conn.row_factory = sqlite3.Row
         return conn
 
     def _sync_if_needed(self, conn) -> None:
-        if self._use_turso and hasattr(conn, "sync"):
+        if self._use_turso and self._use_local_replica and hasattr(conn, "sync"):
             try:
                 conn.sync()
             except Exception:
