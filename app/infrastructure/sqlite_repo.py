@@ -136,6 +136,7 @@ class SqliteCatalogRepository(
                 )
                 """
             )
+            # Quitamos el DESC del índice para evitar el crash en libsql
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_codigos_tipo_codigo ON codigos(tipo, codigo)"
             )
@@ -143,7 +144,12 @@ class SqliteCatalogRepository(
                 "CREATE INDEX IF NOT EXISTS idx_codigos_categoria ON codigos(tipo, categoria)"
             )
             conn.execute(
-                "CREATE INDEX IF NOT EXISTS idx_codigos_usos ON codigos(tipo, usos DESC)"
+                "CREATE INDEX IF NOT EXISTS idx_codigos_usos ON codigos(tipo, usos)"
+            )
+            
+            # Índice crucial para que las búsquedas con LIKE sean instantáneas
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_codigos_desc_norm ON codigos(descripcion_normalizada)"
             )
 
             if not self._use_turso:
@@ -288,7 +294,6 @@ class SqliteCatalogRepository(
 
             with self._connect() as conn:
                 self._sync_if_needed(conn)
-                # Traemos solo las categorías únicas, es rapidísimo
                 rows = conn.execute(
                     "SELECT DISTINCT categoria FROM codigos WHERE tipo = ? AND categoria IS NOT NULL AND categoria != '' ORDER BY categoria",
                     (tipo,)
@@ -308,7 +313,6 @@ class SqliteCatalogRepository(
 
             with self._connect() as conn:
                 self._sync_if_needed(conn)
-                # Contamos en la base de datos, no en memoria
                 rows = conn.execute(
                     "SELECT tipo, COUNT(*) as c FROM codigos GROUP BY tipo"
                 ).fetchall()
@@ -340,7 +344,6 @@ class SqliteCatalogRepository(
         with self._connect() as conn:
             self._sync_if_needed(conn)
             
-            # Construimos la consulta SQL dinámica
             sql = "SELECT tipo, codigo, descripcion, categoria FROM codigos WHERE 1=1"
             params = []
             
@@ -352,8 +355,6 @@ class SqliteCatalogRepository(
                 params.append(clean_group)
                 
             if clean_q:
-                # Búsqueda por texto: si coincide el código o alguna palabra de la descripción
-                # Esto lo hace la base de datos (Turso), no Python.
                 token_clauses = []
                 for tok in tokens:
                     token_clauses.append("(UPPER(codigo) LIKE ? OR descripcion_normalizada LIKE ?)")
@@ -362,7 +363,6 @@ class SqliteCatalogRepository(
                 
                 sql += " AND (" + " AND ".join(token_clauses) + ")"
                 
-                # Ordenamiento inteligente (prioriza coincidencia exacta de código)
                 sql += """
                 ORDER BY 
                     CASE 
@@ -376,23 +376,25 @@ class SqliteCatalogRepository(
                 """
                 params.extend([exact_code, f"{exact_code}%", f"{clean_q}%", limit])
             else:
-                # Si no hay query, solo traemos los primeros (paginación inicial)
                 sql += " ORDER BY codigo ASC LIMIT ?"
                 params.append(limit)
 
             rows = conn.execute(sql, params).fetchall()
 
-        # Convertimos los resultados a objetos CodigoItem
         result = []
         for r in rows:
             is_row = isinstance(r, sqlite3.Row)
-            result.append(
-                CodigoItem(
-                    tipo=r["tipo"] if is_row else r[0],
-                    codigo=r["codigo"] if is_row else r[1],
-                    descripcion=r["descripcion"] if is_row else r[2],
-                    categoria=(r["categoria"] if is_row else r[3]) or "",
+            try:
+                result.append(
+                    CodigoItem(
+                        tipo=str(r["tipo"] if is_row else r[0] or ""),
+                        codigo=str(r["codigo"] if is_row else r[1] or ""),
+                        descripcion=str(r["descripcion"] if is_row else r[2] or ""),
+                        categoria=str((r["categoria"] if is_row else r[3]) or ""),
+                    )
                 )
-            )
+            except Exception as e:
+                print(f"Error procesando registro: {e}")
+                continue
             
         return result
