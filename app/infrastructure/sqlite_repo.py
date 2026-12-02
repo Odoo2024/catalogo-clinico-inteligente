@@ -37,17 +37,27 @@ class SqliteCatalogRepository(
         self._use_turso = bool(self.turso_url and self.turso_token and libsql is not None)
 
         self._cache_expires_at: float = 0.0
-        self._all_items: List[Tuple[str, str, str, str, str]] = []
-        # tuple: (tipo, codigo, codigo_upper, descripcion, categoria, desc_norm)
         self._indexed_items: List[Tuple[str, str, str, str, str, str]] = []
         self._groups_cache: dict = {}
         self._counts_cache: Optional[dict] = None
 
+        self._ensure_parent_dir(self.db_path)
         self._init_db()
+
+    def _ensure_parent_dir(self, path: str) -> None:
+        parent = os.path.dirname(path)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
 
     def _connect(self):
         if self._use_turso:
-            return libsql.connect(self.db_path, sync_url=self.turso_url, auth_token=self.turso_token)
+            replica_path = f"{self.db_path}.turso_replica"
+            self._ensure_parent_dir(replica_path)
+            return libsql.connect(
+                replica_path,
+                sync_url=self.turso_url,
+                auth_token=self.turso_token,
+            )
         conn = sqlite3.connect(self.db_path, timeout=30.0)
         conn.row_factory = sqlite3.Row
         return conn
@@ -62,7 +72,6 @@ class SqliteCatalogRepository(
     def _invalidate_cache(self) -> None:
         with self._lock:
             self._cache_expires_at = 0.0
-            self._all_items = []
             self._indexed_items = []
             self._groups_cache = {}
             self._counts_cache = None
@@ -90,21 +99,21 @@ class SqliteCatalogRepository(
             groups_all = set()
 
             for r in rows:
-                tipo = r[0] if not isinstance(r, sqlite3.Row) else r["tipo"]
-                codigo = r[1] if not isinstance(r, sqlite3.Row) else r["codigo"]
-                desc = r[2] if not isinstance(r, sqlite3.Row) else r["descripcion"]
-                desc_norm = (
-                    (r[3] if not isinstance(r, sqlite3.Row) else r["descripcion_normalizada"])
-                    or self.normalizer.normalize(desc or "")
-                )
-                cat = (
-                    (r[4] if not isinstance(r, sqlite3.Row) else r["categoria"]) or ""
-                ).strip()
+                is_row = isinstance(r, sqlite3.Row)
+                tipo = r["tipo"] if is_row else r[0]
+                codigo = r["codigo"] if is_row else r[1]
+                desc = r["descripcion"] if is_row else r[2]
+                raw_norm = r["descripcion_normalizada"] if is_row else r[3]
+                raw_cat = r["categoria"] if is_row else r[4]
+
+                desc_str = desc or ""
+                desc_norm = raw_norm or self.normalizer.normalize(desc_str)
+                cat = (raw_cat or "").strip()
 
                 code_str = (codigo or "").strip()
                 code_upper = code_str.upper()
 
-                indexed.append((tipo, code_str, code_upper, desc or "", cat, desc_norm))
+                indexed.append((tipo, code_str, code_upper, desc_str, cat, desc_norm))
 
                 if tipo in counts:
                     counts[tipo] += 1
@@ -128,6 +137,7 @@ class SqliteCatalogRepository(
 
     def _init_db(self) -> None:
         with self._connect() as conn:
+            self._sync_if_needed(conn)
             if not self._use_turso:
                 conn.executescript(
                     """
@@ -161,7 +171,7 @@ class SqliteCatalogRepository(
             try:
                 cols_info = conn.execute("PRAGMA table_info(codigos)").fetchall()
                 cols = [
-                    c[1] if not isinstance(c, sqlite3.Row) else c["name"]
+                    c["name"] if isinstance(c, sqlite3.Row) else c[1]
                     for c in cols_info
                 ]
                 if "usos" not in cols:
@@ -197,8 +207,9 @@ class SqliteCatalogRepository(
                     """
                 )
 
-            if self._use_turso and hasattr(conn, "commit"):
+            if hasattr(conn, "commit"):
                 conn.commit()
+            self._sync_if_needed(conn)
 
     def save_batch(
         self, items: Iterable[CodigoItem], tipo: TipoCatalogo, replace: bool = True
@@ -212,8 +223,8 @@ class SqliteCatalogRepository(
                     (tipo,),
                 ).fetchall()
                 existing_uses = {
-                    (r[0] if not isinstance(r, sqlite3.Row) else r["codigo"]): (
-                        r[1] if not isinstance(r, sqlite3.Row) else r["usos"]
+                    (r["codigo"] if isinstance(r, sqlite3.Row) else r[0]): (
+                        r["usos"] if isinstance(r, sqlite3.Row) else r[1]
                     )
                     for r in rows
                 }
@@ -292,43 +303,34 @@ class SqliteCatalogRepository(
                 self._sync_if_needed(conn)
         if not row:
             return 0
-        return int(row[0] if not isinstance(row, sqlite3.Row) else row["usos"])
+        return int(row["usos"] if isinstance(row, sqlite3.Row) else row[0])
 
     def top_used(self, tipo: TipoCatalogo, limit: int = 15) -> List[dict]:
-        with self._connect() as conn:
-            self._sync_if_needed(conn)
-            rows = conn.execute(
-                """
-                SELECT tipo, codigo, descripcion, categoria, usos
-                FROM codigos
-                WHERE tipo = ? AND usos > 0
-                ORDER BY usos DESC, codigo ASC
-                LIMIT ?
-                """,
-                (tipo, limit),
-            ).fetchall()
+        with self._lock:
+            with self._connect() as conn:
+                self._sync_if_needed(conn)
+                rows = conn.execute(
+                    """
+                    SELECT tipo, codigo, descripcion, categoria, usos
+                    FROM codigos
+                    WHERE tipo = ? AND usos > 0
+                    ORDER BY usos DESC, codigo ASC
+                    LIMIT ?
+                    """,
+                    (tipo, limit),
+                ).fetchall()
         result = []
         for r in rows:
-            if isinstance(r, sqlite3.Row):
-                result.append(
-                    {
-                        "tipo": r["tipo"],
-                        "codigo": r["codigo"],
-                        "descripcion": r["descripcion"],
-                        "categoria": r["categoria"] or "",
-                        "usos": int(r["usos"]),
-                    }
-                )
-            else:
-                result.append(
-                    {
-                        "tipo": r[0],
-                        "codigo": r[1],
-                        "descripcion": r[2],
-                        "categoria": r[3] or "",
-                        "usos": int(r[4]),
-                    }
-                )
+            is_row = isinstance(r, sqlite3.Row)
+            result.append(
+                {
+                    "tipo": r["tipo"] if is_row else r[0],
+                    "codigo": r["codigo"] if is_row else r[1],
+                    "descripcion": r["descripcion"] if is_row else r[2],
+                    "categoria": ((r["categoria"] if is_row else r[3]) or ""),
+                    "usos": int(r["usos"] if is_row else r[4]),
+                }
+            )
         return result
 
     def list_groups(self, tipo: Optional[TipoCatalogo] = "CIE10") -> List[str]:
