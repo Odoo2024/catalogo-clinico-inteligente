@@ -45,84 +45,8 @@ def _sanitize_topic(topic: str) -> str:
     return cleaned
 
 
-def _extract_text_from_pdf_bytes(pdf_bytes: bytes) -> str:
-    """Extrae texto legible desde streams de un PDF (incluyendo FlateDecode)."""
-    chunks: List[str] = []
-    for match in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", pdf_bytes, re.DOTALL):
-        raw_stream = match.group(1)
-        data = raw_stream
-        for wbits in (15, -15):
-            try:
-                data = zlib.decompress(raw_stream, wbits)
-                break
-            except zlib.error:
-                continue
-
-        for lit in re.findall(rb"\(([^()\\]*(?:\\.[^()\\]*)*)\)", data):
-            try:
-                txt = lit.decode("latin-1", errors="ignore")
-                txt = re.sub(r"\\([()\\nrtbf])", " ", txt)
-                chunks.append(txt)
-            except Exception:
-                pass
-
-        ascii_only = re.sub(rb"[^\x20-\x7E\r\n]+", b" ", data).decode(
-            "latin-1", errors="ignore"
-        )
-        chunks.append(ascii_only)
-
-    return " ".join(chunks)
-
-
-def _extract_codes_from_pdf(pdf_path: Path, topic_key: str, search_service: SearchService) -> List[dict]:
-    topic_label = TOPIC_LABELS.get(topic_key, topic_key)
-    try:
-        raw_bytes = pdf_path.read_bytes()
-    except OSError:
-        return []
-
-    text = _extract_text_from_pdf_bytes(raw_bytes).upper()
-    found: Dict[Tuple[str, str], dict] = {}
-
-    for m in CIE10_CODE_RE.finditer(text):
-        code = m.group(1).strip().upper()
-        if len(code) < 3:
-            continue
-        key = ("CIE10", code)
-        if key not in found:
-            matches = search_service.find(query=code, tipo="CIE10", limit=5)
-            exact = next((it for it in matches if it.codigo.upper() == code), None)
-            desc = exact.descripcion if exact else "Código CIE-10 extraído del PDF HIS"
-            found[key] = {
-                "tipo": "CIE10",
-                "codigo": code,
-                "descripcion": desc,
-                "categoria": topic_label,
-                "topic_key": topic_key,
-                "pdf_name": pdf_path.name,
-            }
-
-    for m in CPMS_CODE_RE.finditer(text):
-        code = m.group(1).strip()
-        if code.startswith("00") or int(code) >= 100:
-            key = ("PROCEDIMIENTO", code)
-            if key not in found:
-                matches = search_service.find(query=code, tipo="PROCEDIMIENTO", limit=5)
-                exact = next((it for it in matches if it.codigo.strip() == code), None)
-                if exact:
-                    found[key] = {
-                        "tipo": "PROCEDIMIENTO",
-                        "codigo": exact.codigo,
-                        "descripcion": exact.descripcion,
-                        "categoria": topic_label,
-                        "topic_key": topic_key,
-                        "pdf_name": pdf_path.name,
-                    }
-
-    return list(found.values())
-
-
-def _list_uploaded_manuals(search_service: Optional[SearchService] = None) -> Dict[str, dict]:
+def _list_uploaded_manuals_simple() -> Dict[str, dict]:
+    """Lista los PDFs subidos SIN extraer códigos (para evitar bloqueos)."""
     MANUAL_PDF_DIR.mkdir(parents=True, exist_ok=True)
     manuals: Dict[str, dict] = {}
     for entry in MANUAL_PDF_DIR.iterdir():
@@ -131,15 +55,12 @@ def _list_uploaded_manuals(search_service: Optional[SearchService] = None) -> Di
         topic_key = entry.stem.upper()
         if topic_key in ALLOWED_TOPICS:
             stat = entry.stat()
-            codes_count = 0
-            if search_service is not None:
-                codes_count = len(_extract_codes_from_pdf(entry, topic_key, search_service))
             manuals[topic_key] = {
                 "topic_key": topic_key,
                 "label": TOPIC_LABELS.get(topic_key, topic_key),
                 "filename": entry.name,
                 "size_kb": round(stat.st_size / 1024, 1),
-                "codes_count": codes_count,
+                "codes_count": 0,  # Ya no extraemos códigos aquí
                 "url": f"/admin/manuales/ver/{topic_key}",
             }
     return manuals
@@ -157,10 +78,6 @@ def create_router(
         groups = await search_service.get_groups(tipo="CIE10")
         initial_items = await search_service.find(query="", limit=200)
         top_used = await search_service.get_top_used(limit=15)
-        
-        # ⚠️ OPTIMIZACIÓN: NO leer PDFs en la carga pública
-        manuals = {} 
-        his_codes = []
 
         items_data = [
             {
@@ -181,8 +98,8 @@ def create_router(
                 "items_json": items_data,
                 "top_cie10": top_used["CIE10"],
                 "top_cpms": top_used["PROCEDIMIENTO"],
-                "his_manuals": list(manuals.values()),
-                "his_codes_json": his_codes,
+                "his_manuals": [],
+                "his_codes_json": [],
             },
         )
 
@@ -229,8 +146,9 @@ def create_router(
         _: str = Depends(verify_admin),
     ):
         stats = await search_service.get_stats()
-        manuals = _list_uploaded_manuals(search_service=search_service)
-        
+        # Usamos la función simple que NO se rompe con asincronía
+        manuals = _list_uploaded_manuals_simple()
+
         return templates.TemplateResponse(
             request=request,
             name="admin.html",
