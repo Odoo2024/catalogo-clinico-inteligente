@@ -9,6 +9,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 from app.services.catalog_service import CatalogManagementService
 from app.services.search_service import SearchService
+from app.services.ai_service import GeminiService
 from app.web.auth import verify_admin
 
 templates = Jinja2Templates(directory="templates")
@@ -38,6 +39,10 @@ class UsagePayload(BaseModel):
     codigo: str
 
 
+class IASearchPayload(BaseModel):
+    q: str
+
+
 def _sanitize_topic(topic: str) -> str:
     cleaned = re.sub(r"[^A-Z0-9_]", "_", (topic or "").strip().upper())
     if cleaned not in ALLOWED_TOPICS:
@@ -46,7 +51,6 @@ def _sanitize_topic(topic: str) -> str:
 
 
 def _list_uploaded_manuals_simple() -> Dict[str, dict]:
-    """Lista los PDFs subidos SIN extraer códigos (para evitar bloqueos)."""
     MANUAL_PDF_DIR.mkdir(parents=True, exist_ok=True)
     manuals: Dict[str, dict] = {}
     for entry in MANUAL_PDF_DIR.iterdir():
@@ -60,7 +64,7 @@ def _list_uploaded_manuals_simple() -> Dict[str, dict]:
                 "label": TOPIC_LABELS.get(topic_key, topic_key),
                 "filename": entry.name,
                 "size_kb": round(stat.st_size / 1024, 1),
-                "codes_count": 0,  # Ya no extraemos códigos aquí
+                "codes_count": 0,
                 "url": f"/admin/manuales/ver/{topic_key}",
             }
     return manuals
@@ -124,6 +128,49 @@ def create_router(
             ],
         }
 
+    @router.post("/api/buscar-ia")
+    async def api_search_ia(payload: IASearchPayload):
+        query = payload.q.strip()
+        if not query:
+            return {"resultados": []}
+
+        # 1. Búsqueda tradicional rápida (pool de 20 candidatos)
+        candidatos_raw = await search_service.find(query=query, limit=20)
+        
+        candidatos_dict = [
+            {"codigo": c.codigo, "descripcion": c.descripcion, "tipo": c.tipo}
+            for c in candidatos_raw
+        ]
+
+        # 2. Llamar a Gemini (con caché y timeout internos)
+        gemini = GeminiService()
+        codigos_elegidos = await gemini.buscar_con_ia(query, candidatos_dict)
+
+        # 3. Si la IA eligió códigos, filtramos los resultados
+        resultados_finales = []
+        if codigos_elegidos:
+            for codigo in codigos_elegidos:
+                for original in candidatos_raw:
+                    if original.codigo == codigo:
+                        resultados_finales.append({
+                            "tipo": original.tipo,
+                            "codigo": original.codigo,
+                            "descripcion": original.descripcion,
+                            "categoria": original.categoria,
+                        })
+                        break
+
+        # 4. SI LA IA FALLÓ O NO ELIGIÓ NADA, DEVOLVEMOS LOS CANDIDATOS NORMALES
+        if not resultados_finales:
+            resultados_finales = [
+                {
+                    "tipo": c.tipo, "codigo": c.codigo, 
+                    "descripcion": c.descripcion, "categoria": c.categoria
+                } for c in candidatos_raw
+            ]
+
+        return {"resultados": resultados_finales}
+
     @router.post("/api/uso")
     async def api_register_usage(payload: UsagePayload):
         if payload.tipo not in ("CIE10", "PROCEDIMIENTO") or not payload.codigo.strip():
@@ -146,7 +193,6 @@ def create_router(
         _: str = Depends(verify_admin),
     ):
         stats = await search_service.get_stats()
-        # Usamos la función simple que NO se rompe con asincronía
         manuals = _list_uploaded_manuals_simple()
 
         return templates.TemplateResponse(
