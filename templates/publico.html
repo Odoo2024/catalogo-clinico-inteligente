@@ -39,20 +39,34 @@
     .tabular-nums {
       font-variant-numeric: tabular-nums;
     }
-    /* Animación suave para el botón de voz */
     @keyframes pulse-red {
       0%, 100% { transform: scale(1); opacity: 1; }
       50% { transform: scale(1.1); opacity: 0.7; }
     }
     .mic-listening {
       animation: pulse-red 1.5s infinite;
-      color: #ef4444 !important; /* text-rose-500 */
+      color: #ef4444 !important;
+    }
+    /* Scrollbar personalizada para el contenedor de la tabla */
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 8px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 8px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 8px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
     }
   </style>
 </head>
 <body class="text-slate-800 min-h-dvh flex flex-col antialiased selection:bg-brand-500 selection:text-white">
 
-  <!-- Navbar Superior Estilo Cristal -->
+  <!-- Navbar Superior -->
   <header class="bg-white/80 backdrop-blur-lg border-b border-slate-200/80 sticky top-0 z-30 shadow-sm">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3.5 min-w-0">
@@ -88,7 +102,7 @@
     <!-- Tarjeta de Búsqueda y Filtros -->
     <section class="bg-white rounded-3xl shadow-lg shadow-slate-200/50 border border-slate-200/60 p-5 sm:p-7 space-y-6">
       
-      <!-- 1. FILTRO DE GRUPO (ESTILO MODERNO) -->
+      <!-- Filtro de Grupo -->
       <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center pb-5 border-b border-slate-100">
         <label for="groupSelect" class="md:col-span-3 lg:col-span-2 text-xs font-bold text-slate-500 uppercase tracking-wider">
           Grupo Clínico
@@ -117,10 +131,8 @@
         </div>
       </div>
 
-      <!-- 2. BUSCADOR CON MICRÓFONO Y BOTONES -->
+      <!-- Buscador con Micrófono y Botones -->
       <div class="flex flex-col xl:flex-row gap-4 items-stretch xl:items-center">
-        
-        <!-- Buscador con Micrófono -->
         <div class="relative flex-1 min-w-0">
           <div class="pointer-events-none absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
@@ -136,7 +148,6 @@
             autocomplete="off"
           />
           
-          <!-- Botón de Micrófono -->
           <button
             id="voiceSearchBtn"
             type="button"
@@ -156,33 +167,19 @@
           </span>
         </div>
 
-        <!-- Selector de Catálogo con Colores -->
         <div class="grid grid-cols-1 xs:grid-cols-3 sm:grid-cols-3 gap-2 bg-slate-100 p-1.5 rounded-2xl border border-slate-200 shrink-0 tabular-nums">
-          <button
-            type="button"
-            data-tipo="TODOS"
-            class="filter-btn min-h-[46px] px-4 py-2 rounded-xl text-xs sm:text-sm transition-all cursor-pointer"
-          >
+          <button type="button" data-tipo="TODOS" class="filter-btn min-h-[46px] px-4 py-2 rounded-xl text-xs sm:text-sm transition-all cursor-pointer">
             Todos ({{ stats.TOTAL }})
           </button>
-          <button
-            type="button"
-            data-tipo="CIE10"
-            class="filter-btn min-h-[46px] px-4 py-2 rounded-xl text-xs sm:text-sm transition-all cursor-pointer"
-          >
+          <button type="button" data-tipo="CIE10" class="filter-btn min-h-[46px] px-4 py-2 rounded-xl text-xs sm:text-sm transition-all cursor-pointer">
             CIE-10 ({{ stats.CIE10 }})
           </button>
-          <button
-            type="button"
-            data-tipo="PROCEDIMIENTO"
-            class="filter-btn min-h-[46px] px-4 py-2 rounded-xl text-xs sm:text-sm transition-all cursor-pointer"
-          >
+          <button type="button" data-tipo="PROCEDIMIENTO" class="filter-btn min-h-[46px] px-4 py-2 rounded-xl text-xs sm:text-sm transition-all cursor-pointer">
             CPMS ({{ stats.PROCEDIMIENTO }})
           </button>
         </div>
       </div>
 
-      <!-- Resumen de Resultados -->
       <div class="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm text-slate-500 tabular-nums">
         <span id="resultCount" class="font-bold text-slate-800">Cargando resultados...</span>
         <span class="flex items-center gap-2">
@@ -192,37 +189,33 @@
       </div>
     </section>
 
-    <!-- Catálogo Principal -->
+    <!-- Catálogo Principal con Contenedor Scrollable -->
     <section class="space-y-4">
-      <!-- Barra Superior de Paginación -->
+      <!-- Paginación Superior -->
       <div class="flex flex-wrap items-center justify-between gap-3 px-1 tabular-nums">
         <span id="catalogPageInfoTop" class="text-xs sm:text-sm font-extrabold text-slate-700 bg-white border border-slate-200 px-3 py-1.5 rounded-lg shadow-sm">
           Página 1 de 1 (5 por página)
         </span>
         <div class="flex items-center gap-2">
-          <button
-            type="button"
-            class="catalog-prev-btn min-h-[38px] px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-brand-50 hover:border-brand-300 hover:text-brand-700 disabled:opacity-40 disabled:pointer-events-none text-xs sm:text-sm font-bold text-slate-600 shadow-sm transition-all cursor-pointer"
-          >
+          <button class="catalog-prev-btn min-h-[38px] px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-brand-50 hover:border-brand-300 hover:text-brand-700 disabled:opacity-40 disabled:pointer-events-none text-xs sm:text-sm font-bold text-slate-600 shadow-sm transition-all cursor-pointer">
             ▲ Subir
           </button>
-          <button
-            type="button"
-            class="catalog-next-btn min-h-[38px] px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-brand-50 hover:border-brand-300 hover:text-brand-700 disabled:opacity-40 disabled:pointer-events-none text-xs sm:text-sm font-bold text-slate-600 shadow-sm transition-all cursor-pointer"
-          >
+          <button class="catalog-next-btn min-h-[38px] px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-brand-50 hover:border-brand-300 hover:text-brand-700 disabled:opacity-40 disabled:pointer-events-none text-xs sm:text-sm font-bold text-slate-600 shadow-sm transition-all cursor-pointer">
             ▼ Bajar
           </button>
         </div>
       </div>
 
-      <!-- Contenedor con Desplazadores Laterales -->
+      <!-- CONTENEDOR SCROLLABLE Y FLECHAS LATERALES -->
       <div class="flex items-start gap-3">
+        
+        <!-- Flecha Izquierda (Desplazar Arriba) -->
         <div class="hidden lg:flex flex-col sticky top-24 z-10 shrink-0">
           <button
+            id="scrollUpBtn"
             type="button"
-            title="Subir página anterior"
-            aria-label="Subir página anterior"
-            class="catalog-prev-btn h-40 w-12 rounded-2xl border border-slate-200 bg-white hover:bg-brand-50 hover:border-brand-300 hover:text-brand-700 disabled:opacity-30 disabled:pointer-events-none text-slate-400 font-bold flex items-center justify-center shadow-sm transition-all cursor-pointer"
+            title="Desplazar arriba"
+            class="h-40 w-12 rounded-2xl border border-slate-200 bg-white hover:bg-brand-50 hover:border-brand-300 hover:text-brand-700 text-slate-400 font-bold flex items-center justify-center shadow-sm transition-all cursor-pointer"
           >
             ▲
           </button>
@@ -232,15 +225,18 @@
           <!-- Vista Móvil -->
           <div id="mobileCards" class="grid grid-cols-1 md:grid-cols-2 gap-4 lg:hidden"></div>
 
-          <!-- Vista Escritorio -->
-          <div class="hidden lg:block bg-white rounded-3xl border border-slate-200 shadow-xl shadow-slate-200/40 overflow-hidden">
-            <table class="w-full text-left border-collapse">
-              <thead>
-                <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-extrabold uppercase tracking-widest text-slate-500">
-                  <th class="py-4 px-5 w-40">Catálogo</th>
-                  <th class="py-4 px-5 w-40">Código</th>
-                  <th class="py-4 px-5">Descripción y Caso Clínico</th>
-                  <th class="py-4 px-5 w-32 text-right">Acción</th>
+          <!-- Vista Escritorio CON SCROLL INTERNO -->
+          <div 
+            id="desktopScrollContainer"
+            class="hidden lg:block bg-white rounded-3xl border border-slate-200 shadow-xl shadow-slate-200/40 overflow-hidden max-h-[60vh] overflow-y-auto custom-scrollbar relative"
+          >
+            <table class="w-full text-left border-collapse relative">
+              <thead class="sticky top-0 bg-slate-50 z-10 shadow-sm">
+                <tr class="border-b border-slate-200 text-[11px] font-extrabold uppercase tracking-widest text-slate-500">
+                  <th class="py-4 px-5 w-40 bg-slate-50">Catálogo</th>
+                  <th class="py-4 px-5 w-40 bg-slate-50">Código</th>
+                  <th class="py-4 px-5 bg-slate-50">Descripción y Caso Clínico</th>
+                  <th class="py-4 px-5 w-32 text-right bg-slate-50">Acción</th>
                 </tr>
               </thead>
               <tbody id="desktopTable" class="divide-y divide-slate-100 text-sm sm:text-base"></tbody>
@@ -248,34 +244,29 @@
           </div>
         </div>
 
+        <!-- Flecha Derecha (Desplazar Abajo) -->
         <div class="hidden lg:flex flex-col sticky top-24 z-10 shrink-0">
           <button
+            id="scrollDownBtn"
             type="button"
-            title="Bajar página siguiente"
-            aria-label="Bajar página siguiente"
-            class="catalog-next-btn h-40 w-12 rounded-2xl border border-slate-200 bg-white hover:bg-brand-50 hover:border-brand-300 hover:text-brand-700 disabled:opacity-30 disabled:pointer-events-none text-slate-400 font-bold flex items-center justify-center shadow-sm transition-all cursor-pointer"
+            title="Desplazar abajo"
+            class="h-40 w-12 rounded-2xl border border-slate-200 bg-white hover:bg-brand-50 hover:border-brand-300 hover:text-brand-700 text-slate-400 font-bold flex items-center justify-center shadow-sm transition-all cursor-pointer"
           >
             ▼
           </button>
         </div>
       </div>
 
-      <!-- Barra Inferior de Paginación -->
+      <!-- Paginación Inferior -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 px-1 tabular-nums">
         <span id="catalogPageInfoBottom" class="text-xs sm:text-sm font-bold text-slate-500">
           Mostrando 0 de 0 registros
         </span>
         <div class="flex items-center gap-2">
-          <button
-            type="button"
-            class="catalog-prev-btn min-h-[40px] px-5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-brand-50 hover:border-brand-300 hover:text-brand-700 disabled:opacity-40 disabled:pointer-events-none text-xs sm:text-sm font-bold text-slate-600 shadow-sm transition-all cursor-pointer"
-          >
+          <button class="catalog-prev-btn min-h-[40px] px-5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-brand-50 hover:border-brand-300 hover:text-brand-700 disabled:opacity-40 disabled:pointer-events-none text-xs sm:text-sm font-bold text-slate-600 shadow-sm transition-all cursor-pointer">
             ▲ Subir
           </button>
-          <button
-            type="button"
-            class="catalog-next-btn min-h-[40px] px-5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-brand-50 hover:border-brand-300 hover:text-brand-700 disabled:opacity-40 disabled:pointer-events-none text-xs sm:text-sm font-bold text-slate-600 shadow-sm transition-all cursor-pointer"
-          >
+          <button class="catalog-next-btn min-h-[40px] px-5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-brand-50 hover:border-brand-300 hover:text-brand-700 disabled:opacity-40 disabled:pointer-events-none text-xs sm:text-sm font-bold text-slate-600 shadow-sm transition-all cursor-pointer">
             ▼ Bajar
           </button>
         </div>
@@ -283,10 +274,7 @@
     </section>
 
     <!-- Estado Vacío -->
-    <div
-      id="emptyState"
-      class="hidden text-center py-20 px-5 bg-white rounded-3xl border border-slate-200 shadow-sm"
-    >
+    <div id="emptyState" class="hidden text-center py-20 px-5 bg-white rounded-3xl border border-slate-200 shadow-sm">
       <div class="w-16 h-16 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
         ?
       </div>
@@ -310,6 +298,7 @@
     const clearFiltersBtn = document.getElementById('clearFiltersBtn');
     const mobileCards = document.getElementById('mobileCards');
     const desktopTable = document.getElementById('desktopTable');
+    const desktopScrollContainer = document.getElementById('desktopScrollContainer');
     const catalogPageInfoTop = document.getElementById('catalogPageInfoTop');
     const catalogPageInfoBottom = document.getElementById('catalogPageInfoBottom');
     const catalogPrevBtns = document.querySelectorAll('.catalog-prev-btn');
@@ -318,8 +307,9 @@
     const emptyState = document.getElementById('emptyState');
     const spinner = document.getElementById('spinner');
     const filterBtns = document.querySelectorAll('.filter-btn');
+    const scrollUpBtn = document.getElementById('scrollUpBtn');
+    const scrollDownBtn = document.getElementById('scrollDownBtn');
 
-    // Paleta de colores para los botones (Brand, Sky, Emerald)
     const TAB_THEMES = {
       TODOS: {
         active: 'bg-slate-800 text-white font-bold shadow-md ring-1 ring-slate-800',
@@ -520,6 +510,10 @@
           </tr>
         `;
       }).join('');
+
+      if (desktopScrollContainer) {
+        desktopScrollContainer.scrollTop = 0;
+      }
     }
 
     async function copiarCodigo(tipo, codigo, btn) {
@@ -581,6 +575,23 @@
       });
     });
 
+    // EVENTOS PARA DESLIZAR EL CONTENEDOR CON LAS FLECHAS LATERALES
+    if (scrollUpBtn) {
+      scrollUpBtn.addEventListener('click', () => {
+        if (desktopScrollContainer) {
+          desktopScrollContainer.scrollBy({ top: -300, behavior: 'smooth' });
+        }
+      });
+    }
+
+    if (scrollDownBtn) {
+      scrollDownBtn.addEventListener('click', () => {
+        if (desktopScrollContainer) {
+          desktopScrollContainer.scrollBy({ top: 300, behavior: 'smooth' });
+        }
+      });
+    }
+
     searchInput.addEventListener('input', () => {
       clearTimeout(debounceTimer);
       debounceTimer = setTimeout(buscar, 180);
@@ -614,12 +625,9 @@
       });
     });
 
-    // ---------------------------------------------------------
-    // LÓGICA DE BÚSQUEDA POR VOZ
-    // ---------------------------------------------------------
+    // Búsqueda por Voz
     const voiceSearchBtn = document.getElementById('voiceSearchBtn');
     const micIcon = document.getElementById('micIcon');
-    
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
     if (SpeechRecognition) {
@@ -635,7 +643,6 @@
           recognition.stop();
           return;
         }
-
         try {
           recognition.start();
         } catch (e) {
@@ -667,10 +674,8 @@
         micIcon.classList.remove('mic-listening');
         searchInput.placeholder = "Buscar código (ej. A000) o descripción (ej. faringitis)...";
       };
-
     } else {
       voiceSearchBtn.style.display = 'none';
-      console.warn("Búsqueda por voz no soportada.");
     }
 
     updateFilterTabStyles();
