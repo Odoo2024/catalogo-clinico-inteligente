@@ -67,6 +67,13 @@ class SqliteCatalogRepository(
             print(f"Error conectando a SQLite: {e}")
             return None
 
+    def _invalidate_cache(self) -> None:
+        """Limpia la caché en memoria cuando se modifican los datos."""
+        with self._lock:
+            self._cache_expires_at = 0.0
+            self._counts_cache = None
+            self._groups_cache = {}
+
     def _sync_init_db(self):
         conn = self._connect()
         if not conn:
