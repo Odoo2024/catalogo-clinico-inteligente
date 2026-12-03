@@ -41,7 +41,7 @@ class SqliteCatalogRepository(
             os.makedirs(parent, exist_ok=True)
 
     def _connect(self):
-        # Conexión 100% local, sin Turso ni red. Ultrarrápido.
+        # Conexión 100% local, sin Turso ni red.
         conn = sqlite3.connect(self.db_path, timeout=30.0)
         conn.row_factory = sqlite3.Row
         return conn
@@ -75,11 +75,17 @@ class SqliteCatalogRepository(
                 )
                 """
             )
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_codigos_tipo_codigo ON codigos(tipo, codigo)")
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_codigos_categoria ON codigos(tipo, categoria)")
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_codigos_desc_norm ON codigos(descripcion_normalizada)")
-            
             conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_codigos_tipo_codigo ON codigos(tipo, codigo)"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_codigos_categoria ON codigos(tipo, categoria)"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_codigos_desc_norm ON codigos(descripcion_normalizada)"
+            )
+            
+            conn.executescript(
                 """
                 CREATE VIRTUAL TABLE IF NOT EXISTS codigos_fts USING fts5(
                     codigo,
@@ -91,7 +97,214 @@ class SqliteCatalogRepository(
             )
             conn.commit()
 
-    # ... (El resto de métodos save_batch, clear_by_type, increment_usage, 
-    # top_used, list_groups, count_by_type y search se mantienen EXACTAMENTE IGUAL 
-    # que en la versión anterior que tenías, usando self._connect()).
-    # Solo asegúrate de que NO haya referencias a `libsql` ni `self._use_turso`.
+    def save_batch(
+        self, items: Iterable[CodigoItem], tipo: TipoCatalogo, replace: bool = True
+    ) -> int:
+        items_list = list(items)
+        with self._lock:
+            with self._connect() as conn:
+                rows = conn.execute(
+                    "SELECT codigo, usos FROM codigos WHERE tipo = ? AND usos > 0",
+                    (tipo,),
+                ).fetchall()
+                existing_uses = {
+                    (r["codigo"] if isinstance(r, sqlite3.Row) else r[0]): (
+                        r["usos"] if isinstance(r, sqlite3.Row) else r[1]
+                    )
+                    for r in rows
+                }
+
+                if replace:
+                    conn.execute("DELETE FROM codigos WHERE tipo = ?", (tipo,))
+                else:
+                    codes = [(tipo, i.codigo) for i in items_list]
+                    conn.executemany(
+                        "DELETE FROM codigos WHERE tipo = ? AND codigo = ?", codes
+                    )
+
+                conn.executemany(
+                    """
+                    INSERT INTO codigos (tipo, codigo, descripcion, descripcion_normalizada, categoria, usos)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    [
+                        (
+                            tipo,
+                            i.codigo,
+                            i.descripcion,
+                            i.descripcion_normalizada,
+                            i.categoria,
+                            existing_uses.get(i.codigo, 0),
+                        )
+                        for i in items_list
+                    ],
+                )
+                conn.execute("INSERT INTO codigos_fts(codigos_fts) VALUES('rebuild')")
+                conn.commit()
+
+            self._invalidate_cache()
+        return len(items_list)
+
+    def clear_by_type(self, tipo: TipoCatalogo) -> None:
+        with self._lock:
+            with self._connect() as conn:
+                conn.execute("DELETE FROM codigos WHERE tipo = ?", (tipo,))
+                conn.execute("INSERT INTO codigos_fts(codigos_fts) VALUES('rebuild')")
+                conn.commit()
+            self._invalidate_cache()
+
+    def increment_usage(self, tipo: TipoCatalogo, codigo: str) -> int:
+        clean_code = codigo.strip().upper()
+        with self._lock:
+            with self._connect() as conn:
+                conn.execute(
+                    """
+                    UPDATE codigos
+                    SET usos = usos + 1
+                    WHERE tipo = ? AND UPPER(codigo) = ?
+                    """,
+                    (tipo, clean_code),
+                )
+                row = conn.execute(
+                    """
+                    SELECT usos FROM codigos
+                    WHERE tipo = ? AND UPPER(codigo) = ?
+                    LIMIT 1
+                    """,
+                    (tipo, clean_code),
+                ).fetchone()
+                conn.commit()
+        if not row:
+            return 0
+        return int(row["usos"] if isinstance(row, sqlite3.Row) else row[0])
+
+    def top_used(self, tipo: TipoCatalogo, limit: int = 15) -> List[dict]:
+        with self._lock:
+            with self._connect() as conn:
+                rows = conn.execute(
+                    """
+                    SELECT tipo, codigo, descripcion, categoria, usos
+                    FROM codigos
+                    WHERE tipo = ? AND usos > 0
+                    ORDER BY usos DESC, codigo ASC
+                    LIMIT ?
+                    """,
+                    (tipo, limit),
+                ).fetchall()
+        result = []
+        for r in rows:
+            is_row = isinstance(r, sqlite3.Row)
+            result.append(
+                {
+                    "tipo": r["tipo"] if is_row else r[0],
+                    "codigo": r["codigo"] if is_row else r[1],
+                    "descripcion": r["descripcion"] if is_row else r[2],
+                    "categoria": ((r["categoria"] if is_row else r[3]) or ""),
+                    "usos": int(r["usos"] if is_row else r[4]),
+                }
+            )
+        return result
+
+    def list_groups(self, tipo: Optional[TipoCatalogo] = "CIE10") -> List[str]:
+        now = time.monotonic()
+        with self._lock:
+            if now < self._cache_expires_at and self._groups_cache:
+                return list(self._groups_cache.get(tipo, []))
+
+            with self._connect() as conn:
+                rows = conn.execute(
+                    "SELECT DISTINCT categoria FROM codigos WHERE tipo = ? AND categoria IS NOT NULL AND categoria != '' ORDER BY categoria",
+                    (tipo,)
+                ).fetchall()
+                
+                groups = [r[0] if not isinstance(r, sqlite3.Row) else r["categoria"] for r in rows]
+                self._groups_cache[tipo] = groups
+                self._cache_expires_at = now + self.cache_ttl_seconds
+                return groups
+
+    def count_by_type(self) -> dict:
+        now = time.monotonic()
+        with self._lock:
+            if now < self._cache_expires_at and self._counts_cache:
+                return dict(self._counts_cache)
+
+            with self._connect() as conn:
+                rows = conn.execute(
+                    "SELECT tipo, COUNT(*) as c FROM codigos GROUP BY tipo"
+                ).fetchall()
+                
+                counts = {"CIE10": 0, "PROCEDIMIENTO": 0, "TOTAL": 0}
+                for r in rows:
+                    t = r[0] if not isinstance(r, sqlite3.Row) else r["tipo"]
+                    c = r[1] if not isinstance(r, sqlite3.Row) else r["c"]
+                    if t in counts:
+                        counts[t] = c
+                    counts["TOTAL"] += c
+                
+                self._counts_cache = counts
+                self._cache_expires_at = now + self.cache_ttl_seconds
+                return dict(counts)
+
+    def search(
+        self,
+        query: str,
+        tipo: Optional[TipoCatalogo] = None,
+        grupo: Optional[str] = None,
+        limit: int = 200,
+    ) -> List[CodigoItem]:
+        clean_q = self.normalizer.normalize(query or "").strip()
+        clean_group = (grupo or "").strip()
+        exact_code = clean_q.upper()
+        tokens = [t for t in clean_q.split(" ") if t]
+        
+        with self._connect() as conn:
+            sql = "SELECT tipo, codigo, descripcion, categoria FROM codigos WHERE 1=1"
+            params = []
+            
+            if tipo:
+                sql += " AND tipo = ?"
+                params.append(tipo)
+            if clean_group:
+                sql += " AND categoria = ?"
+                params.append(clean_group)
+                
+            if clean_q:
+                token_clauses = []
+                for tok in tokens:
+                    token_clauses.append("(UPPER(codigo) LIKE ? OR descripcion_normalizada LIKE ?)")
+                    params.append(f"%{tok.upper()}%")
+                    params.append(f"%{tok}%")
+                
+                sql += " AND (" + " AND ".join(token_clauses) + ")"
+                
+                sql += """
+                ORDER BY 
+                    CASE 
+                        WHEN UPPER(codigo) = ? THEN 0
+                        WHEN UPPER(codigo) LIKE ? THEN 1
+                        WHEN descripcion_normalizada LIKE ? THEN 2
+                        ELSE 3 
+                    END,
+                    codigo ASC
+                LIMIT ?
+                """
+                params.extend([exact_code, f"{exact_code}%", f"{clean_q}%", limit])
+            else:
+                sql += " ORDER BY codigo ASC LIMIT ?"
+                params.append(limit)
+
+            rows = conn.execute(sql, params).fetchall()
+
+        result = []
+        for r in rows:
+            is_row = isinstance(r, sqlite3.Row)
+            result.append(
+                CodigoItem(
+                    tipo=str(r["tipo"] if is_row else r[0] or ""),
+                    codigo=str(r["codigo"] if is_row else r[1] or ""),
+                    descripcion=str(r["descripcion"] if is_row else r[2] or ""),
+                    categoria=str((r["categoria"] if is_row else r[3]) or ""),
+                )
+            )
+            
+        return result
