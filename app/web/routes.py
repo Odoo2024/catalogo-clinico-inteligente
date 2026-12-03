@@ -178,10 +178,11 @@ def create_router(
             for item in initial_items
         ]
 
+        # ✅ SINTAXIS CORREGIDA PARA STARLETTE MODERNO
         return templates.TemplateResponse(
-            "publico.html",
-            {
-                "request": request,
+            request=request,
+            name="publico.html",
+            context={
                 "stats": stats,
                 "groups": groups,
                 "items_json": items_data,
@@ -236,10 +237,12 @@ def create_router(
     ):
         stats = search_service.get_stats()
         manuals = _list_uploaded_manuals(search_service=search_service)
+        
+        # ✅ SINTAXIS CORREGIDA PARA STARLETTE MODERNO
         return templates.TemplateResponse(
-            "admin.html",
-            {
-                "request": request,
+            request=request,
+            name="admin.html",
+            context={
                 "stats": stats,
                 "msg": msg,
                 "error": error,
