@@ -27,13 +27,18 @@ class SqliteCatalogRepository(
         self.cache_ttl_seconds = cache_ttl_seconds
         self._lock = threading.RLock()
 
-        # Caché para los contadores y grupos
         self._counts_cache: Optional[dict] = None
         self._groups_cache: dict = {}
         self._cache_expires_at: float = 0.0
 
         self._ensure_parent_dir(self.db_path)
-        self._init_db()
+        
+        # PROTECCIÓN: Si _init_db falla, no colgamos Render.
+        try:
+            self._init_db()
+        except Exception as e:
+            print(f"⚠️ ALERTA: No se pudo inicializar la DB al arrancar: {e}")
+            print("La app arrancará en modo lectura/vacío.")
 
     def _ensure_parent_dir(self, path: str) -> None:
         parent = os.path.dirname(path)
@@ -41,8 +46,8 @@ class SqliteCatalogRepository(
             os.makedirs(parent, exist_ok=True)
 
     def _connect(self):
-        # Conexión 100% local, sin Turso ni red.
-        conn = sqlite3.connect(self.db_path, timeout=30.0)
+        # Añadimos timeout de 5 segundos para evitar bloqueos infinitos
+        conn = sqlite3.connect(self.db_path, timeout=5.0)
         conn.row_factory = sqlite3.Row
         return conn
 
@@ -54,12 +59,11 @@ class SqliteCatalogRepository(
 
     def _init_db(self) -> None:
         with self._connect() as conn:
+            # Desactivamos el WAL temporalmente al inicio para evitar el cuelgue
             conn.executescript(
                 """
-                PRAGMA journal_mode=WAL;
-                PRAGMA synchronous=NORMAL;
-                PRAGMA temp_store=MEMORY;
-                PRAGMA cache_size=-32000;
+                PRAGMA journal_mode=DELETE;
+                PRAGMA synchronous=OFF;
                 """
             )
             conn.execute(
@@ -85,16 +89,21 @@ class SqliteCatalogRepository(
                 "CREATE INDEX IF NOT EXISTS idx_codigos_desc_norm ON codigos(descripcion_normalizada)"
             )
             
-            conn.executescript(
-                """
-                CREATE VIRTUAL TABLE IF NOT EXISTS codigos_fts USING fts5(
-                    codigo,
-                    descripcion_normalizada,
-                    content='codigos',
-                    content_rowid='id'
-                );
-                """
-            )
+            # La tabla virtual FTS5 puede ser la causante del cuelgue. La creamos con protección.
+            try:
+                conn.executescript(
+                    """
+                    CREATE VIRTUAL TABLE IF NOT EXISTS codigos_fts USING fts5(
+                        codigo,
+                        descripcion_normalizada,
+                        content='codigos',
+                        content_rowid='id'
+                    );
+                    """
+                )
+            except Exception as fts_err:
+                print(f"Advertencia FTS5: {fts_err}")
+                
             conn.commit()
 
     def save_batch(
@@ -139,7 +148,10 @@ class SqliteCatalogRepository(
                         for i in items_list
                     ],
                 )
-                conn.execute("INSERT INTO codigos_fts(codigos_fts) VALUES('rebuild')")
+                try:
+                    conn.execute("INSERT INTO codigos_fts(codigos_fts) VALUES('rebuild')")
+                except Exception:
+                    pass
                 conn.commit()
 
             self._invalidate_cache()
@@ -149,7 +161,10 @@ class SqliteCatalogRepository(
         with self._lock:
             with self._connect() as conn:
                 conn.execute("DELETE FROM codigos WHERE tipo = ?", (tipo,))
-                conn.execute("INSERT INTO codigos_fts(codigos_fts) VALUES('rebuild')")
+                try:
+                    conn.execute("INSERT INTO codigos_fts(codigos_fts) VALUES('rebuild')")
+                except Exception:
+                    pass
                 conn.commit()
             self._invalidate_cache()
 
