@@ -70,7 +70,7 @@
     <!-- Tarjeta de Búsqueda y Filtros -->
     <section class="bg-white rounded-3xl shadow-xs border border-slate-200/85 p-4 sm:p-6 lg:p-7 space-y-5">
       
-      <!-- 1. FILTRO DE GRUPO (AHORA VA PRIMERO) -->
+      <!-- 1. FILTRO DE GRUPO -->
       <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center pb-4 border-b border-slate-100">
         <label for="groupSelect" class="md:col-span-3 lg:col-span-2 text-xs sm:text-sm font-semibold text-slate-700">
           Grupo de enfermedades:
@@ -99,25 +99,40 @@
         </div>
       </div>
 
-      <!-- 2. BUSCADOR Y BOTONES (AHORA VAN DESPUÉS DEL FILTRO) -->
+      <!-- 2. BUSCADOR CON MICRÓFONO Y BOTONES -->
       <div class="flex flex-col xl:flex-row gap-3.5 items-stretch xl:items-center">
-        <!-- Buscador -->
+        
+        <!-- Buscador con Micrófono -->
         <div class="relative flex-1 min-w-0">
           <div class="pointer-events-none absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
             </svg>
           </div>
+          
           <input
             id="searchInput"
             type="search"
-            placeholder="Buscar por código (ej. A000, 99499) o descripción (ej. telemedicina, colera, faringitis)..."
-            class="w-full pl-11 pr-28 py-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 text-sm sm:text-base text-slate-900 placeholder:text-slate-400 transition"
+            placeholder="Buscar por código o descripción, o dicta por voz..."
+            class="w-full pl-11 pr-24 py-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 text-sm sm:text-base text-slate-900 placeholder:text-slate-400 transition"
             autocomplete="off"
           />
+          
+          <!-- Botón de Micrófono -->
+          <button
+            id="voiceSearchBtn"
+            type="button"
+            title="Buscar por voz"
+            class="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-slate-500 hover:text-teal-600 hover:bg-teal-50 rounded-xl transition cursor-pointer"
+          >
+            <svg id="micIcon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+            </svg>
+          </button>
+
           <span
             id="spinner"
-            class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-teal-700 bg-teal-50 border border-teal-200/80 px-2.5 py-1 rounded-lg"
+            class="hidden absolute right-12 top-1/2 -translate-y-1/2 text-xs font-semibold text-teal-700 bg-teal-50 border border-teal-200/80 px-2.5 py-1 rounded-lg"
           >
             Buscando...
           </span>
@@ -579,6 +594,67 @@
         buscar();
       });
     });
+
+    // ---------------------------------------------------------
+    // LÓGICA DE BÚSQUEDA POR VOZ (Web Speech API)
+    // ---------------------------------------------------------
+    const voiceSearchBtn = document.getElementById('voiceSearchBtn');
+    const micIcon = document.getElementById('micIcon');
+    
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (SpeechRecognition) {
+      const recognition = new SpeechRecognition();
+      recognition.lang = 'es-PE'; // Configurado para español (Perú)
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+
+      let isListening = false;
+
+      voiceSearchBtn.addEventListener('click', () => {
+        if (isListening) {
+          recognition.stop();
+          return;
+        }
+
+        try {
+          recognition.start();
+        } catch (e) {
+          console.error("Error al iniciar el micrófono:", e);
+        }
+      });
+
+      recognition.onstart = () => {
+        isListening = true;
+        micIcon.classList.add('text-rose-500', 'animate-pulse');
+        micIcon.classList.remove('text-slate-500');
+        searchInput.placeholder = "Escuchando... habla ahora";
+      };
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        searchInput.value = transcript;
+        buscar();
+      };
+
+      recognition.onerror = (event) => {
+        console.error("Error de reconocimiento de voz:", event.error);
+        if (event.error === 'not-allowed') {
+          alert("Por favor, permite el acceso al micrófono en tu navegador.");
+        }
+      };
+
+      recognition.onend = () => {
+        isListening = false;
+        micIcon.classList.remove('text-rose-500', 'animate-pulse');
+        micIcon.classList.add('text-slate-500');
+        searchInput.placeholder = "Buscar por código o descripción, o dicta por voz...";
+      };
+
+    } else {
+      voiceSearchBtn.style.display = 'none';
+      console.warn("La búsqueda por voz no está soportada en este navegador.");
+    }
 
     updateFilterTabStyles();
     renderCatalogPage();
