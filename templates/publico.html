@@ -61,15 +61,13 @@
     .custom-scrollbar::-webkit-scrollbar-thumb:hover {
       background: #94a3b8;
     }
-    /* Resaltado de búsqueda */
     mark {
-      background-color: #fef08a; /* bg-yellow-200 */
-      color: #854d0e; /* text-yellow-900 */
+      background-color: #fef08a;
+      color: #854d0e;
       padding: 0 2px;
       border-radius: 3px;
       font-weight: 800;
     }
-    /* Estilo para los chips de historial */
     .history-chip {
       display: inline-flex;
       align-items: center;
@@ -87,6 +85,10 @@
     .history-chip:hover {
       background-color: #e2e8f0;
       color: #0f172a;
+    }
+    .ai-mode-active {
+      color: #9333ea !important;
+      background-color: #faf5ff !important;
     }
   </style>
 </head>
@@ -157,7 +159,7 @@
         </div>
       </div>
 
-      <!-- Buscador con Micrófono y Botones -->
+      <!-- Buscador con Micrófono, IA y Botones -->
       <div class="flex flex-col xl:flex-row gap-4 items-stretch xl:items-center">
         <div class="relative flex-1 min-w-0">
           <div class="pointer-events-none absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">
@@ -170,24 +172,35 @@
             id="searchInput"
             type="search"
             placeholder="Buscar código (ej. A000) o descripción (ej. faringitis)..."
-            class="w-full pl-11 pr-24 py-4 rounded-2xl border border-slate-200 bg-slate-50/50 hover:bg-slate-50 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-500/10 focus:border-brand-500 text-sm sm:text-base text-slate-900 placeholder:text-slate-400 transition-all shadow-sm"
+            class="w-full pl-11 pr-28 py-4 rounded-2xl border border-slate-200 bg-slate-50/50 hover:bg-slate-50 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-500/10 focus:border-brand-500 text-sm sm:text-base text-slate-900 placeholder:text-slate-400 transition-all shadow-sm"
             autocomplete="off"
           />
           
+          <!-- Botón de Búsqueda por Voz -->
           <button
             id="voiceSearchBtn"
             type="button"
             title="Buscar por voz"
-            class="absolute right-2 top-1/2 -translate-y-1/2 p-2.5 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-xl transition cursor-pointer"
+            class="absolute right-12 top-1/2 -translate-y-1/2 p-2.5 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-xl transition cursor-pointer"
           >
             <svg id="micIcon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
             </svg>
           </button>
 
+          <!-- Botón de Modo IA -->
+          <button
+            id="aiModeBtn"
+            type="button"
+            title="Búsqueda Inteligente con IA"
+            class="absolute right-2 top-1/2 -translate-y-1/2 p-2.5 text-slate-400 hover:text-purple-600 hover:bg-purple-50 rounded-xl transition cursor-pointer"
+          >
+            ✨
+          </button>
+
           <span
             id="spinner"
-            class="hidden absolute right-14 top-1/2 -translate-y-1/2 text-xs font-bold text-brand-700 bg-brand-50 border border-brand-200 px-3 py-1.5 rounded-lg shadow-sm"
+            class="hidden absolute right-24 top-1/2 -translate-y-1/2 text-xs font-bold text-brand-700 bg-brand-50 border border-brand-200 px-3 py-1.5 rounded-lg shadow-sm"
           >
             Buscando...
           </span>
@@ -203,14 +216,13 @@
           <button type="button" data-tipo="PROCEDIMIENTO" class="filter-btn min-h-[46px] px-4 py-2 rounded-xl text-xs sm:text-sm transition-all cursor-pointer">
             CPMS ({{ stats.PROCEDIMIENTO }})
           </button>
-          <!-- NUEVO BOTÓN DE FAVORITOS -->
           <button type="button" data-tipo="FAVORITOS" class="filter-btn min-h-[46px] px-4 py-2 rounded-xl text-xs sm:text-sm transition-all cursor-pointer flex items-center justify-center gap-1">
             ⭐ Favoritos
           </button>
         </div>
       </div>
 
-      <!-- Historial de búsquedas (Oculto por defecto) -->
+      <!-- Historial de búsquedas -->
       <div id="historyContainer" class="hidden flex-wrap gap-2 items-center">
         <span class="text-xs font-bold text-slate-400 uppercase tracking-wider mr-1">Recientes:</span>
         <div id="historyChips" class="flex flex-wrap gap-2"></div>
@@ -227,7 +239,6 @@
 
     <!-- Catálogo Principal -->
     <section class="space-y-4">
-      <!-- Paginación Superior -->
       <div class="flex flex-wrap items-center justify-between gap-3 px-1 tabular-nums">
         <span id="catalogPageInfoTop" class="text-xs sm:text-sm font-extrabold text-slate-700 bg-white border border-slate-200 px-3 py-1.5 rounded-lg shadow-sm">
           Página 1 de 1 (5 por página)
@@ -242,7 +253,6 @@
         </div>
       </div>
 
-      <!-- CONTENEDOR SCROLLABLE Y FLECHAS LATERALES -->
       <div class="flex items-start gap-3">
         <div class="hidden lg:flex flex-col sticky top-24 z-10 shrink-0">
           <button id="scrollUpBtn" type="button" title="Desplazar arriba" class="h-40 w-12 rounded-2xl border border-slate-200 bg-white hover:bg-brand-50 hover:border-brand-300 hover:text-brand-700 text-slate-400 font-bold flex items-center justify-center shadow-sm transition-all cursor-pointer">
@@ -275,7 +285,6 @@
         </div>
       </div>
 
-      <!-- Paginación Inferior -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 px-1 tabular-nums">
         <span id="catalogPageInfoBottom" class="text-xs sm:text-sm font-bold text-slate-500">
           Mostrando 0 de 0 registros
@@ -291,7 +300,6 @@
       </div>
     </section>
 
-    <!-- Estado Vacío -->
     <div id="emptyState" class="hidden text-center py-20 px-5 bg-white rounded-3xl border border-slate-200 shadow-sm">
       <div class="w-16 h-16 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
         ?
@@ -311,8 +319,7 @@
     let catalogPage = 1;
     let debounceTimer = null;
 
-    // --- NUEVAS VARIABLES DE ESTADO ---
-    let searchQuery = ''; // Para el resaltado
+    let searchQuery = '';
     let favorites = JSON.parse(localStorage.getItem('catalogo_favorites') || '[]');
     let searchHistory = JSON.parse(localStorage.getItem('catalogo_history') || '[]');
 
@@ -332,12 +339,12 @@
     const filterBtns = document.querySelectorAll('.filter-btn');
     const scrollUpBtn = document.getElementById('scrollUpBtn');
     const scrollDownBtn = document.getElementById('scrollDownBtn');
-    
-    // Elementos del historial
     const historyContainer = document.getElementById('historyContainer');
     const historyChips = document.getElementById('historyChips');
+    const aiModeBtn = document.getElementById('aiModeBtn');
 
-    // --- CONFIGURACIÓN DE ESTILOS DE BOTONES (Incluyendo Favoritos) ---
+    let aiModeActive = false;
+
     const TAB_THEMES = {
       TODOS: {
         active: 'bg-slate-800 text-white font-bold shadow-md ring-1 ring-slate-800',
@@ -380,7 +387,18 @@
       });
     }
 
-    // --- LÓGICA DE FAVORITOS Y HISTORIAL ---
+    aiModeBtn.addEventListener('click', () => {
+      aiModeActive = !aiModeActive;
+      if (aiModeActive) {
+        aiModeBtn.classList.add('ai-mode-active');
+        searchInput.placeholder = "Describe síntomas (ej. dolor de garganta y fiebre)...";
+      } else {
+        aiModeBtn.classList.remove('ai-mode-active');
+        searchInput.placeholder = "Buscar código (ej. A000) o descripción...";
+      }
+      buscar();
+    });
+
     function toggleFavorite(tipo, codigo) {
       const key = `${tipo}-${codigo}`;
       if (favorites.includes(key)) {
@@ -390,11 +408,10 @@
       }
       localStorage.setItem('catalogo_favorites', JSON.stringify(favorites));
       
-      // Si estamos en la pestaña de favoritos, re-renderizamos
       if (currentTipo === 'FAVORITOS') {
         buscar();
       } else {
-        renderCatalogPage(); // Solo actualiza las estrellas visualmente
+        renderCatalogPage();
       }
     }
 
@@ -429,16 +446,13 @@
       buscar();
     }
 
-    // --- RESALTADO DE BÚSQUEDA ---
     function highlightText(text, query) {
       if (!query || !text) return text;
-      // Escapamos caracteres especiales de regex
       const safeQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const regex = new RegExp(`(${safeQuery})`, 'gi');
       return text.replace(regex, '<mark>$1</mark>');
     }
 
-    // --- CASO PRÁCTICO ---
     const CASOS_ESPECIFICOS = {
       '99499': 'Paciente en puesto de salud rural es evaluado mediante teleconsulta a distancia con médico especialista para definir manejo y tratamiento.',
       '99499.10': 'Paciente adulto mayor con hipertensión o diabetes realiza seguimiento periódico de presión arterial o glucosa mediante telemonitoreo.',
@@ -499,7 +513,6 @@
       return `Paciente atendido en consulta presenta cuadro compatible con "${descLower}"${contextoGrupo} y se registra el código con su tipo de DX (P/D/R).`;
     }
 
-    // --- RENDERIZADO PRINCIPAL ---
     function renderCatalogPage() {
       const total = allCatalogItems.length;
       resultCount.textContent = `${total} resultado(s) encontrado(s) · Mostrando ${CATALOG_PAGE_SIZE} por página`;
@@ -535,7 +548,6 @@
         const caso = obtenerCasoPractico(item);
         const isFav = favorites.includes(`${item.tipo}-${item.codigo}`);
         
-        // Aplicamos resaltado a la descripción
         const highlightedDesc = highlightText(escapeHtml(item.descripcion), searchQuery);
         const highlightedCaso = highlightText(escapeHtml(caso), searchQuery);
         
@@ -640,14 +652,12 @@
       }
     }
 
-    // --- FUNCIONES DE COPIADO ---
     async function copiarCodigo(tipo, codigo, btn) {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         try {
           await navigator.clipboard.writeText(codigo);
         } catch (_) {}
       }
-
       const original = btn.innerText;
       btn.innerText = '✓ Copiado';
       btn.classList.add('bg-brand-600', 'text-white', 'border-brand-600');
@@ -655,7 +665,6 @@
         btn.innerText = original;
         btn.classList.remove('bg-brand-600', 'text-white', 'border-brand-600');
       }, 1200);
-
       try {
         await fetch('/api/uso', {
           method: 'POST',
@@ -679,7 +688,6 @@
         btn.innerText = original;
         btn.classList.remove('bg-slate-800', 'text-white');
       }, 1500);
-
       try {
         await fetch('/api/uso', {
           method: 'POST',
@@ -689,30 +697,34 @@
       } catch (_) {}
     }
 
-    // --- LÓGICA DE BÚSQUEDA ---
     async function buscar() {
       const q = searchInput.value.trim();
       const grupo = groupSelect.value;
-      searchQuery = q; // Guardamos para el resaltado
+      searchQuery = q;
       
-      if (q) saveToHistory(q); // Guardar en historial si hay texto
+      if (q) saveToHistory(q);
       
       spinner.classList.remove('hidden');
 
       try {
-        // Si estamos en favoritos, no consultamos al backend, filtramos localmente
-        if (currentTipo === 'FAVORITOS') {
-          // Necesitamos traer todos para filtrar, o simular. 
-          // Como el backend no soporta "FAVORITOS", traemos todos los que coincidan con la búsqueda
-          // y luego filtramos en JS.
+        if (aiModeActive && q) {
+          // LLAMADA A LA IA
+          const res = await fetch('/api/buscar-ia', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ q })
+          });
+          const data = await res.json();
+          allCatalogItems = data.resultados || [];
+        } else if (currentTipo === 'FAVORITOS') {
+          // FILTRO LOCAL DE FAVORITOS
           const params = new URLSearchParams({ q, tipo: 'TODOS', grupo, limit: '500' });
           const res = await fetch(`/api/buscar?${params.toString()}`);
           const data = await res.json();
           const rawItems = data.resultados || [];
-          
-          // Filtramos solo los que están en el array de favoritos
           allCatalogItems = rawItems.filter(item => favorites.includes(`${item.tipo}-${item.codigo}`));
         } else {
+          // BÚSQUEDA NORMAL
           const params = new URLSearchParams({ q, tipo: currentTipo, grupo, limit: '200' });
           const res = await fetch(`/api/buscar?${params.toString()}`);
           const data = await res.json();
@@ -726,7 +738,6 @@
       }
     }
 
-    // --- EVENTOS ---
     catalogPrevBtns.forEach(btn => {
       btn.addEventListener('click', () => {
         catalogPage = Math.max(1, catalogPage - 1);
@@ -758,7 +769,8 @@
 
     searchInput.addEventListener('input', () => {
       clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(buscar, 180);
+      const delay = aiModeActive ? 800 : 180;
+      debounceTimer = setTimeout(buscar, delay);
     });
 
     searchInput.addEventListener('keydown', (e) => {
@@ -768,7 +780,6 @@
       }
     });
 
-    // Mostrar historial al enfocar el input
     searchInput.addEventListener('focus', () => {
       if(searchHistory.length > 0) renderHistory();
     });
@@ -789,7 +800,7 @@
         currentTipo = btn.dataset.tipo;
         updateFilterTabStyles();
         if (currentTipo === 'PROCEDIMIENTO' || currentTipo === 'FAVORITOS') {
-          groupSelect.value = ''; // Los CPMS y Favoritos no usan grupo clínico
+          groupSelect.value = '';
         }
         buscar();
       });
@@ -842,13 +853,14 @@
       recognition.onend = () => {
         isListening = false;
         micIcon.classList.remove('mic-listening');
-        searchInput.placeholder = "Buscar código (ej. A000) o descripción (ej. faringitis)...";
+        searchInput.placeholder = aiModeActive 
+          ? "Describe síntomas (ej. dolor de garganta y fiebre)..." 
+          : "Buscar código (ej. A000) o descripción...";
       };
     } else {
       voiceSearchBtn.style.display = 'none';
     }
 
-    // Inicialización
     updateFilterTabStyles();
     renderHistory();
     renderCatalogPage();
