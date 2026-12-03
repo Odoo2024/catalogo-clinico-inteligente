@@ -16,3 +16,4 @@ data/
 *.db-info
 *.db-wal
 *.db-shm
+!data/catalogo.db
