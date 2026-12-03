@@ -16,6 +16,12 @@
             sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
             mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
           },
+          colors: {
+            brand: {
+              50: '#ecfdf5', 100: '#d1fae5', 200: '#a7f3d0', 300: '#6ee7b7', 400: '#34d399',
+              500: '#10b981', 600: '#059669', 700: '#047857', 800: '#065f46', 900: '#064e3b',
+            }
+          }
         },
       },
     };
@@ -23,22 +29,34 @@
   <style>
     body {
       font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+      background-color: #f8fafc;
       background-image:
-        radial-gradient(at 0% 0%, rgba(13, 148, 136, 0.06) 0px, transparent 50%),
-        radial-gradient(at 100% 0%, rgba(14, 165, 233, 0.06) 0px, transparent 45%);
+        radial-gradient(at 0% 0%, rgba(16, 185, 129, 0.1) 0px, transparent 50%),
+        radial-gradient(at 100% 0%, rgba(56, 189, 248, 0.1) 0px, transparent 50%),
+        radial-gradient(at 100% 100%, rgba(16, 185, 129, 0.05) 0px, transparent 50%);
+      background-attachment: fixed;
     }
     .tabular-nums {
       font-variant-numeric: tabular-nums;
     }
+    /* Animación suave para el botón de voz */
+    @keyframes pulse-red {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.1); opacity: 0.7; }
+    }
+    .mic-listening {
+      animation: pulse-red 1.5s infinite;
+      color: #ef4444 !important; /* text-rose-500 */
+    }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-dvh flex flex-col antialiased selection:bg-teal-600 selection:text-white">
+<body class="text-slate-800 min-h-dvh flex flex-col antialiased selection:bg-brand-500 selection:text-white">
 
-  <!-- Navbar Superior -->
-  <header class="bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 shadow-2xs">
+  <!-- Navbar Superior Estilo Cristal -->
+  <header class="bg-white/80 backdrop-blur-lg border-b border-slate-200/80 sticky top-0 z-30 shadow-sm">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3.5 min-w-0">
-        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-teal-600 to-emerald-600 text-white flex items-center justify-center font-extrabold text-2xl shadow-sm shadow-teal-600/20 shrink-0">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white flex items-center justify-center font-extrabold text-2xl shadow-md shadow-brand-500/30 shrink-0">
           +
         </div>
         <div class="min-w-0">
@@ -46,9 +64,9 @@
             <h1 class="font-extrabold text-base sm:text-xl tracking-tight text-slate-900 truncate">
               Catálogo Clínico Inteligente
             </h1>
-            <span class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200/70">
-              <span class="w-1.5 h-1.5 rounded-full bg-teal-500"></span>
-              Referencia HIS
+            <span class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-700 border border-brand-200">
+              <span class="w-1.5 h-1.5 rounded-full bg-brand-500 animate-pulse"></span>
+              Sistema Activo
             </span>
           </div>
           <p class="text-xs sm:text-sm text-slate-500 truncate">
@@ -57,29 +75,29 @@
         </div>
       </div>
 
-      <div class="hidden md:flex items-center gap-2 text-xs text-slate-500 bg-slate-100/90 border border-slate-200/70 px-3.5 py-2 rounded-xl tabular-nums shrink-0">
-        <span class="font-semibold text-slate-700">{{ stats.TOTAL }}</span>
-        <span>registros activos</span>
+      <div class="hidden md:flex items-center gap-2 text-xs text-slate-600 bg-white border border-slate-200 px-3.5 py-2 rounded-xl tabular-nums shrink-0 shadow-sm">
+        <span class="font-bold text-brand-600">{{ stats.TOTAL }}</span>
+        <span>registros</span>
       </div>
     </div>
   </header>
 
   <!-- Contenedor Principal -->
-  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 flex-1 space-y-5 sm:space-y-6">
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-1 space-y-6">
 
     <!-- Tarjeta de Búsqueda y Filtros -->
-    <section class="bg-white rounded-3xl shadow-xs border border-slate-200/85 p-4 sm:p-6 lg:p-7 space-y-5">
+    <section class="bg-white rounded-3xl shadow-lg shadow-slate-200/50 border border-slate-200/60 p-5 sm:p-7 space-y-6">
       
-      <!-- 1. FILTRO DE GRUPO -->
-      <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center pb-4 border-b border-slate-100">
-        <label for="groupSelect" class="md:col-span-3 lg:col-span-2 text-xs sm:text-sm font-semibold text-slate-700">
-          Grupo de enfermedades:
+      <!-- 1. FILTRO DE GRUPO (ESTILO MODERNO) -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center pb-5 border-b border-slate-100">
+        <label for="groupSelect" class="md:col-span-3 lg:col-span-2 text-xs font-bold text-slate-500 uppercase tracking-wider">
+          Grupo Clínico
         </label>
 
         <div class="md:col-span-6 lg:col-span-8 min-w-0">
           <select
             id="groupSelect"
-            class="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white focus:bg-white px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 transition truncate"
+            class="w-full min-h-[46px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-white focus:bg-white px-4 py-2.5 text-xs sm:text-sm text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 transition truncate shadow-sm"
           >
             <option value="">Todos los grupos de enfermedades</option>
             {% for g in groups %}
@@ -92,20 +110,20 @@
           <button
             id="clearFiltersBtn"
             type="button"
-            class="w-full min-h-[44px] text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl border border-slate-200/90 bg-white hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 active:scale-[0.99] text-slate-700 transition whitespace-nowrap shadow-2xs cursor-pointer"
+            class="w-full min-h-[46px] text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600 active:scale-[0.98] text-slate-600 transition whitespace-nowrap shadow-sm cursor-pointer"
           >
-            Limpiar filtros
+            Limpiar
           </button>
         </div>
       </div>
 
       <!-- 2. BUSCADOR CON MICRÓFONO Y BOTONES -->
-      <div class="flex flex-col xl:flex-row gap-3.5 items-stretch xl:items-center">
+      <div class="flex flex-col xl:flex-row gap-4 items-stretch xl:items-center">
         
         <!-- Buscador con Micrófono -->
         <div class="relative flex-1 min-w-0">
           <div class="pointer-events-none absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
             </svg>
           </div>
@@ -113,8 +131,8 @@
           <input
             id="searchInput"
             type="search"
-            placeholder="Buscar por código o descripción, o dicta por voz..."
-            class="w-full pl-11 pr-24 py-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 text-sm sm:text-base text-slate-900 placeholder:text-slate-400 transition"
+            placeholder="Buscar código (ej. A000) o descripción (ej. faringitis)..."
+            class="w-full pl-11 pr-24 py-4 rounded-2xl border border-slate-200 bg-slate-50/50 hover:bg-slate-50 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-500/10 focus:border-brand-500 text-sm sm:text-base text-slate-900 placeholder:text-slate-400 transition-all shadow-sm"
             autocomplete="off"
           />
           
@@ -123,41 +141,41 @@
             id="voiceSearchBtn"
             type="button"
             title="Buscar por voz"
-            class="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-slate-500 hover:text-teal-600 hover:bg-teal-50 rounded-xl transition cursor-pointer"
+            class="absolute right-2 top-1/2 -translate-y-1/2 p-2.5 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-xl transition cursor-pointer"
           >
-            <svg id="micIcon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <svg id="micIcon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
             </svg>
           </button>
 
           <span
             id="spinner"
-            class="hidden absolute right-12 top-1/2 -translate-y-1/2 text-xs font-semibold text-teal-700 bg-teal-50 border border-teal-200/80 px-2.5 py-1 rounded-lg"
+            class="hidden absolute right-14 top-1/2 -translate-y-1/2 text-xs font-bold text-brand-700 bg-brand-50 border border-brand-200 px-3 py-1.5 rounded-lg shadow-sm"
           >
             Buscando...
           </span>
         </div>
 
-        <!-- Selector de Catálogo -->
-        <div class="grid grid-cols-1 xs:grid-cols-3 sm:grid-cols-3 gap-1.5 bg-slate-100/90 p-1.5 rounded-2xl border border-slate-200/60 shrink-0 tabular-nums">
+        <!-- Selector de Catálogo con Colores -->
+        <div class="grid grid-cols-1 xs:grid-cols-3 sm:grid-cols-3 gap-2 bg-slate-100 p-1.5 rounded-2xl border border-slate-200 shrink-0 tabular-nums">
           <button
             type="button"
             data-tipo="TODOS"
-            class="filter-btn min-h-[42px] px-3.5 py-2 rounded-xl text-xs sm:text-sm transition whitespace-nowrap cursor-pointer"
+            class="filter-btn min-h-[46px] px-4 py-2 rounded-xl text-xs sm:text-sm transition-all cursor-pointer"
           >
             Todos ({{ stats.TOTAL }})
           </button>
           <button
             type="button"
             data-tipo="CIE10"
-            class="filter-btn min-h-[42px] px-3.5 py-2 rounded-xl text-xs sm:text-sm transition whitespace-nowrap cursor-pointer"
+            class="filter-btn min-h-[46px] px-4 py-2 rounded-xl text-xs sm:text-sm transition-all cursor-pointer"
           >
             CIE-10 ({{ stats.CIE10 }})
           </button>
           <button
             type="button"
             data-tipo="PROCEDIMIENTO"
-            class="filter-btn min-h-[42px] px-3.5 py-2 rounded-xl text-xs sm:text-sm transition whitespace-nowrap cursor-pointer"
+            class="filter-btn min-h-[46px] px-4 py-2 rounded-xl text-xs sm:text-sm transition-all cursor-pointer"
           >
             CPMS ({{ stats.PROCEDIMIENTO }})
           </button>
@@ -165,32 +183,32 @@
       </div>
 
       <!-- Resumen de Resultados -->
-      <div class="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs sm:text-sm text-slate-500 tabular-nums">
-        <span id="resultCount" class="font-semibold text-slate-700">Cargando resultados...</span>
-        <span class="flex items-center gap-1.5">
-          <span class="w-1.5 h-1.5 rounded-full bg-teal-500"></span>
+      <div class="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm text-slate-500 tabular-nums">
+        <span id="resultCount" class="font-bold text-slate-800">Cargando resultados...</span>
+        <span class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-brand-500"></span>
           Haz clic en Copiar para llevar el código al portapapeles
         </span>
       </div>
     </section>
 
     <!-- Catálogo Principal -->
-    <section class="space-y-3.5">
+    <section class="space-y-4">
       <!-- Barra Superior de Paginación -->
       <div class="flex flex-wrap items-center justify-between gap-3 px-1 tabular-nums">
-        <span id="catalogPageInfoTop" class="text-xs sm:text-sm font-bold text-slate-700">
+        <span id="catalogPageInfoTop" class="text-xs sm:text-sm font-extrabold text-slate-700 bg-white border border-slate-200 px-3 py-1.5 rounded-lg shadow-sm">
           Página 1 de 1 (5 por página)
         </span>
         <div class="flex items-center gap-2">
           <button
             type="button"
-            class="catalog-prev-btn min-h-[38px] px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-teal-50 hover:border-teal-300 hover:text-teal-700 disabled:opacity-35 disabled:pointer-events-none text-xs sm:text-sm font-semibold text-slate-700 shadow-2xs transition cursor-pointer"
+            class="catalog-prev-btn min-h-[38px] px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-brand-50 hover:border-brand-300 hover:text-brand-700 disabled:opacity-40 disabled:pointer-events-none text-xs sm:text-sm font-bold text-slate-600 shadow-sm transition-all cursor-pointer"
           >
             ▲ Subir
           </button>
           <button
             type="button"
-            class="catalog-next-btn min-h-[38px] px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-teal-50 hover:border-teal-300 hover:text-teal-700 disabled:opacity-35 disabled:pointer-events-none text-xs sm:text-sm font-semibold text-slate-700 shadow-2xs transition cursor-pointer"
+            class="catalog-next-btn min-h-[38px] px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-brand-50 hover:border-brand-300 hover:text-brand-700 disabled:opacity-40 disabled:pointer-events-none text-xs sm:text-sm font-bold text-slate-600 shadow-sm transition-all cursor-pointer"
           >
             ▼ Bajar
           </button>
@@ -198,13 +216,13 @@
       </div>
 
       <!-- Contenedor con Desplazadores Laterales -->
-      <div class="flex items-start gap-2.5 lg:gap-3">
+      <div class="flex items-start gap-3">
         <div class="hidden lg:flex flex-col sticky top-24 z-10 shrink-0">
           <button
             type="button"
             title="Subir página anterior"
             aria-label="Subir página anterior"
-            class="catalog-prev-btn h-36 w-11 rounded-2xl border border-slate-200/90 bg-white/95 hover:bg-teal-50 hover:border-teal-300 hover:text-teal-700 disabled:opacity-30 disabled:pointer-events-none text-slate-600 font-bold flex items-center justify-center shadow-sm transition cursor-pointer"
+            class="catalog-prev-btn h-40 w-12 rounded-2xl border border-slate-200 bg-white hover:bg-brand-50 hover:border-brand-300 hover:text-brand-700 disabled:opacity-30 disabled:pointer-events-none text-slate-400 font-bold flex items-center justify-center shadow-sm transition-all cursor-pointer"
           >
             ▲
           </button>
@@ -212,16 +230,16 @@
 
         <div class="flex-1 min-w-0">
           <!-- Vista Móvil -->
-          <div id="mobileCards" class="grid grid-cols-1 md:grid-cols-2 gap-3.5 lg:hidden"></div>
+          <div id="mobileCards" class="grid grid-cols-1 md:grid-cols-2 gap-4 lg:hidden"></div>
 
           <!-- Vista Escritorio -->
-          <div class="hidden lg:block bg-white rounded-3xl border border-slate-200/85 shadow-xs overflow-hidden">
+          <div class="hidden lg:block bg-white rounded-3xl border border-slate-200 shadow-xl shadow-slate-200/40 overflow-hidden">
             <table class="w-full text-left border-collapse">
               <thead>
-                <tr class="bg-slate-50/90 border-b border-slate-200/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  <th class="py-4 px-5 w-36">Catálogo</th>
-                  <th class="py-4 px-5 w-36">Código</th>
-                  <th class="py-4 px-5">Descripción, Grupo y Caso Práctico</th>
+                <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-extrabold uppercase tracking-widest text-slate-500">
+                  <th class="py-4 px-5 w-40">Catálogo</th>
+                  <th class="py-4 px-5 w-40">Código</th>
+                  <th class="py-4 px-5">Descripción y Caso Clínico</th>
                   <th class="py-4 px-5 w-32 text-right">Acción</th>
                 </tr>
               </thead>
@@ -235,7 +253,7 @@
             type="button"
             title="Bajar página siguiente"
             aria-label="Bajar página siguiente"
-            class="catalog-next-btn h-36 w-11 rounded-2xl border border-slate-200/90 bg-white/95 hover:bg-teal-50 hover:border-teal-300 hover:text-teal-700 disabled:opacity-30 disabled:pointer-events-none text-slate-600 font-bold flex items-center justify-center shadow-sm transition cursor-pointer"
+            class="catalog-next-btn h-40 w-12 rounded-2xl border border-slate-200 bg-white hover:bg-brand-50 hover:border-brand-300 hover:text-brand-700 disabled:opacity-30 disabled:pointer-events-none text-slate-400 font-bold flex items-center justify-center shadow-sm transition-all cursor-pointer"
           >
             ▼
           </button>
@@ -244,19 +262,19 @@
 
       <!-- Barra Inferior de Paginación -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 px-1 tabular-nums">
-        <span id="catalogPageInfoBottom" class="text-xs sm:text-sm font-medium text-slate-500">
+        <span id="catalogPageInfoBottom" class="text-xs sm:text-sm font-bold text-slate-500">
           Mostrando 0 de 0 registros
         </span>
         <div class="flex items-center gap-2">
           <button
             type="button"
-            class="catalog-prev-btn min-h-[40px] px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-teal-50 hover:border-teal-300 hover:text-teal-700 disabled:opacity-35 disabled:pointer-events-none text-xs sm:text-sm font-semibold text-slate-700 shadow-2xs transition cursor-pointer"
+            class="catalog-prev-btn min-h-[40px] px-5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-brand-50 hover:border-brand-300 hover:text-brand-700 disabled:opacity-40 disabled:pointer-events-none text-xs sm:text-sm font-bold text-slate-600 shadow-sm transition-all cursor-pointer"
           >
             ▲ Subir
           </button>
           <button
             type="button"
-            class="catalog-next-btn min-h-[40px] px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-teal-50 hover:border-teal-300 hover:text-teal-700 disabled:opacity-35 disabled:pointer-events-none text-xs sm:text-sm font-semibold text-slate-700 shadow-2xs transition cursor-pointer"
+            class="catalog-next-btn min-h-[40px] px-5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-brand-50 hover:border-brand-300 hover:text-brand-700 disabled:opacity-40 disabled:pointer-events-none text-xs sm:text-sm font-bold text-slate-600 shadow-sm transition-all cursor-pointer"
           >
             ▼ Bajar
           </button>
@@ -267,14 +285,14 @@
     <!-- Estado Vacío -->
     <div
       id="emptyState"
-      class="hidden text-center py-16 px-5 bg-white rounded-3xl border border-slate-200/85 shadow-xs"
+      class="hidden text-center py-20 px-5 bg-white rounded-3xl border border-slate-200 shadow-sm"
     >
-      <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3 text-xl font-bold">
+      <div class="w-16 h-16 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
         ?
       </div>
-      <p class="text-base font-bold text-slate-800">No se encontraron códigos para tu búsqueda.</p>
-      <p class="text-xs sm:text-sm text-slate-500 mt-1 max-w-md mx-auto">
-        Verifica la ortografía, cambia el grupo de enfermedades o limpia los filtros para explorar el catálogo completo.
+      <p class="text-lg font-bold text-slate-800">No se encontraron resultados.</p>
+      <p class="text-sm text-slate-500 mt-2 max-w-md mx-auto">
+        Intenta cambiar el grupo clínico, limpiar los filtros o buscar con otras palabras clave.
       </p>
     </div>
   </main>
@@ -301,29 +319,30 @@
     const spinner = document.getElementById('spinner');
     const filterBtns = document.querySelectorAll('.filter-btn');
 
+    // Paleta de colores para los botones (Brand, Sky, Emerald)
     const TAB_THEMES = {
       TODOS: {
-        active: 'bg-teal-600 text-white font-bold shadow-sm shadow-teal-600/25 ring-1 ring-teal-600',
-        idle: 'text-slate-600 font-semibold hover:bg-teal-50 hover:text-teal-700 hover:ring-1 hover:ring-teal-200/80',
+        active: 'bg-slate-800 text-white font-bold shadow-md ring-1 ring-slate-800',
+        idle: 'text-slate-600 font-semibold hover:bg-slate-200/50 hover:text-slate-900',
       },
       CIE10: {
-        active: 'bg-sky-600 text-white font-bold shadow-sm shadow-sky-600/25 ring-1 ring-sky-600',
-        idle: 'text-slate-600 font-semibold hover:bg-sky-50 hover:text-sky-700 hover:ring-1 hover:ring-sky-200/80',
+        active: 'bg-sky-600 text-white font-bold shadow-md shadow-sky-600/20 ring-1 ring-sky-600',
+        idle: 'text-slate-600 font-semibold hover:bg-sky-50 hover:text-sky-700',
       },
       PROCEDIMIENTO: {
-        active: 'bg-emerald-600 text-white font-bold shadow-sm shadow-emerald-600/25 ring-1 ring-emerald-600',
-        idle: 'text-slate-600 font-semibold hover:bg-emerald-50 hover:text-emerald-700 hover:ring-1 hover:ring-emerald-200/80',
+        active: 'bg-brand-600 text-white font-bold shadow-md shadow-brand-600/20 ring-1 ring-brand-600',
+        idle: 'text-slate-600 font-semibold hover:bg-brand-50 hover:text-brand-700',
       },
     };
 
     const ALL_THEME_CLASSES = [
-      'bg-teal-600', 'text-white', 'font-bold', 'shadow-sm', 'shadow-teal-600/25', 'ring-1', 'ring-teal-600',
-      'bg-sky-600', 'shadow-sky-600/25', 'ring-sky-600',
-      'bg-emerald-600', 'shadow-emerald-600/25', 'ring-emerald-600',
+      'bg-slate-800', 'text-white', 'font-bold', 'shadow-md', 'ring-1', 'ring-slate-800',
+      'bg-sky-600', 'shadow-sky-600/20', 'ring-sky-600',
+      'bg-brand-600', 'shadow-brand-600/20', 'ring-brand-600',
       'text-slate-600', 'font-semibold',
-      'hover:bg-teal-50', 'hover:text-teal-700', 'hover:ring-teal-200/80',
-      'hover:bg-sky-50', 'hover:text-sky-700', 'hover:ring-sky-200/80',
-      'hover:bg-emerald-50', 'hover:text-emerald-700', 'hover:ring-emerald-200/80',
+      'hover:bg-slate-200/50', 'hover:text-slate-900',
+      'hover:bg-sky-50', 'hover:text-sky-700',
+      'hover:bg-brand-50', 'hover:text-brand-700',
     ];
 
     function updateFilterTabStyles() {
@@ -427,33 +446,33 @@
 
       mobileCards.innerHTML = slice.map(item => {
         const badge = item.tipo === 'CIE10'
-          ? 'bg-sky-50 text-sky-800 ring-1 ring-sky-200/80'
-          : 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200/80';
+          ? 'bg-sky-50 text-sky-800 ring-1 ring-sky-200'
+          : 'bg-brand-50 text-brand-800 ring-1 ring-brand-200';
         const caso = obtenerCasoPractico(item);
         return `
-          <article class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/85 shadow-xs flex flex-col justify-between gap-3.5 transition hover:border-slate-300">
-            <div class="space-y-2.5">
+          <article class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between gap-3.5">
+            <div class="space-y-3">
               <div class="flex items-center justify-between gap-2">
-                <span class="px-3 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase ${badge}">
+                <span class="px-3 py-1 rounded-full text-[11px] font-extrabold tracking-wide uppercase ${badge}">
                   ${escapeHtml(item.tipo)}
                 </span>
                 <button
                   type="button"
                   onclick="copiarCodigo('${escapeHtml(item.tipo)}', '${escapeHtml(item.codigo)}', this)"
-                  class="min-h-[36px] text-xs font-mono font-bold bg-slate-50 hover:bg-teal-600 hover:text-white active:scale-[0.98] text-slate-900 px-3 py-1.5 rounded-xl border border-slate-200/90 transition tabular-nums cursor-pointer"
+                  class="min-h-[36px] text-xs font-mono font-bold bg-slate-50 hover:bg-brand-600 hover:text-white active:scale-[0.98] text-slate-900 px-3 py-1.5 rounded-xl border border-slate-200 transition-colors tabular-nums cursor-pointer shadow-sm"
                 >
                   ${escapeHtml(item.codigo)} · Copiar
                 </button>
               </div>
-              <p class="text-sm sm:text-base font-bold text-slate-900 leading-snug">
+              <p class="text-base font-extrabold text-slate-900 leading-snug">
                 ${escapeHtml(item.descripcion)}
               </p>
-              <div class="text-xs text-slate-700 bg-gradient-to-r from-teal-50/80 to-sky-50/50 border border-teal-200/60 rounded-xl px-3 py-2 leading-relaxed">
-                <span class="font-bold text-teal-800">Caso práctico:</span> ${escapeHtml(caso)}
+              <div class="text-xs text-slate-700 bg-gradient-to-r from-brand-50 to-sky-50 border border-brand-100 rounded-xl px-3.5 py-2.5 leading-relaxed shadow-inner">
+                <span class="font-bold text-brand-700">Caso práctico:</span> ${escapeHtml(caso)}
               </div>
             </div>
             ${item.categoria ? `
-              <div class="pt-2.5 border-t border-slate-100 text-xs font-medium text-slate-500 leading-snug">
+              <div class="pt-3 border-t border-slate-100 text-xs font-semibold text-slate-500 leading-snug">
                 ${escapeHtml(item.categoria)}
               </div>
             ` : ''}
@@ -463,37 +482,37 @@
 
       desktopTable.innerHTML = slice.map(item => {
         const badge = item.tipo === 'CIE10'
-          ? 'bg-sky-50 text-sky-800 ring-1 ring-sky-200/80'
-          : 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200/80';
+          ? 'bg-sky-50 text-sky-800 ring-1 ring-sky-200'
+          : 'bg-brand-50 text-brand-800 ring-1 ring-brand-200';
         const caso = obtenerCasoPractico(item);
         return `
-          <tr class="hover:bg-slate-50/80 transition group">
+          <tr class="hover:bg-slate-50/80 transition-colors group">
             <td class="py-4 px-5 align-top">
-              <span class="inline-block px-3 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase ${badge}">
+              <span class="inline-block px-3 py-1 rounded-full text-[11px] font-extrabold tracking-wide uppercase ${badge}">
                 ${escapeHtml(item.tipo)}
               </span>
             </td>
             <td class="py-4 px-5 align-top font-mono font-bold text-base text-slate-900 tabular-nums">
               ${escapeHtml(item.codigo)}
             </td>
-            <td class="py-4 px-5 align-top space-y-1.5">
-              <div class="text-slate-900 font-bold leading-snug">
+            <td class="py-4 px-5 align-top space-y-2">
+              <div class="text-slate-900 font-extrabold leading-snug">
                 ${escapeHtml(item.descripcion)}
               </div>
               ${item.categoria ? `
-                <div class="text-xs font-medium text-slate-500">
+                <div class="text-xs font-semibold text-slate-500">
                   ${escapeHtml(item.categoria)}
                 </div>
               ` : ''}
-              <div class="text-xs text-slate-700 bg-gradient-to-r from-teal-50/80 to-sky-50/50 border border-teal-200/60 rounded-xl px-3.5 py-2 leading-relaxed">
-                <span class="font-bold text-teal-800">Caso práctico:</span> ${escapeHtml(caso)}
+              <div class="text-xs text-slate-700 bg-gradient-to-r from-brand-50 to-sky-50 border border-brand-100 rounded-xl px-3.5 py-2.5 leading-relaxed shadow-inner">
+                <span class="font-bold text-brand-700">Caso práctico:</span> ${escapeHtml(caso)}
               </div>
             </td>
             <td class="py-4 px-5 align-top text-right">
               <button
                 type="button"
                 onclick="copiarCodigo('${escapeHtml(item.tipo)}', '${escapeHtml(item.codigo)}', this)"
-                class="min-h-[38px] text-xs sm:text-sm font-semibold px-4 py-2 rounded-xl bg-slate-50 hover:bg-teal-600 hover:text-white active:scale-[0.98] text-slate-800 border border-slate-200/90 shadow-2xs transition cursor-pointer"
+                class="min-h-[38px] text-xs sm:text-sm font-bold px-5 py-2 rounded-xl bg-white hover:bg-brand-600 hover:text-white active:scale-[0.98] text-slate-700 border border-slate-200 shadow-sm transition-all cursor-pointer"
               >
                 Copiar
               </button>
@@ -512,10 +531,10 @@
 
       const original = btn.innerText;
       btn.innerText = '✓ Copiado';
-      btn.classList.add('bg-teal-600', 'text-white', 'border-teal-600');
+      btn.classList.add('bg-brand-600', 'text-white', 'border-brand-600');
       setTimeout(() => {
         btn.innerText = original;
-        btn.classList.remove('bg-teal-600', 'text-white', 'border-teal-600');
+        btn.classList.remove('bg-brand-600', 'text-white', 'border-brand-600');
       }, 1200);
 
       try {
@@ -596,7 +615,7 @@
     });
 
     // ---------------------------------------------------------
-    // LÓGICA DE BÚSQUEDA POR VOZ (Web Speech API)
+    // LÓGICA DE BÚSQUEDA POR VOZ
     // ---------------------------------------------------------
     const voiceSearchBtn = document.getElementById('voiceSearchBtn');
     const micIcon = document.getElementById('micIcon');
@@ -605,7 +624,7 @@
 
     if (SpeechRecognition) {
       const recognition = new SpeechRecognition();
-      recognition.lang = 'es-PE'; // Configurado para español (Perú)
+      recognition.lang = 'es-PE';
       recognition.interimResults = false;
       recognition.maxAlternatives = 1;
 
@@ -626,8 +645,7 @@
 
       recognition.onstart = () => {
         isListening = true;
-        micIcon.classList.add('text-rose-500', 'animate-pulse');
-        micIcon.classList.remove('text-slate-500');
+        micIcon.classList.add('mic-listening');
         searchInput.placeholder = "Escuchando... habla ahora";
       };
 
@@ -638,7 +656,7 @@
       };
 
       recognition.onerror = (event) => {
-        console.error("Error de reconocimiento de voz:", event.error);
+        console.error("Error de voz:", event.error);
         if (event.error === 'not-allowed') {
           alert("Por favor, permite el acceso al micrófono en tu navegador.");
         }
@@ -646,14 +664,13 @@
 
       recognition.onend = () => {
         isListening = false;
-        micIcon.classList.remove('text-rose-500', 'animate-pulse');
-        micIcon.classList.add('text-slate-500');
-        searchInput.placeholder = "Buscar por código o descripción, o dicta por voz...";
+        micIcon.classList.remove('mic-listening');
+        searchInput.placeholder = "Buscar código (ej. A000) o descripción (ej. faringitis)...";
       };
 
     } else {
       voiceSearchBtn.style.display = 'none';
-      console.warn("La búsqueda por voz no está soportada en este navegador.");
+      console.warn("Búsqueda por voz no soportada.");
     }
 
     updateFilterTabStyles();
