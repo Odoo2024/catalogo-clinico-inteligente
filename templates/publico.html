@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Catálogo Clínico Inteligente · CIE-10 y CPMS</title>
+  <title>Catálogo Clínico CIE-10 y CPMS</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -34,7 +34,7 @@
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-dvh flex flex-col antialiased selection:bg-teal-600 selection:text-white">
 
-  <!-- Navbar Superior Elegante y Responsivo -->
+  <!-- Navbar Superior -->
   <header class="bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 shadow-2xs">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3.5 min-w-0">
@@ -64,62 +64,14 @@
     </div>
   </header>
 
-  <!-- Contenedor Principal Adaptable -->
+  <!-- Contenedor Principal -->
   <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 flex-1 space-y-5 sm:space-y-6">
 
     <!-- Tarjeta de Búsqueda y Filtros -->
     <section class="bg-white rounded-3xl shadow-xs border border-slate-200/85 p-4 sm:p-6 lg:p-7 space-y-5">
-      <div class="flex flex-col xl:flex-row gap-3.5 items-stretch xl:items-center">
-        <!-- Buscador -->
-        <div class="relative flex-1 min-w-0">
-          <div class="pointer-events-none absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
-            </svg>
-          </div>
-          <input
-            id="searchInput"
-            type="search"
-            placeholder="Buscar por código (ej. A000, 99499) o descripción (ej. telemedicina, colera, faringitis)..."
-            class="w-full pl-11 pr-28 py-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 text-sm sm:text-base text-slate-900 placeholder:text-slate-400 transition"
-            autocomplete="off"
-          />
-          <span
-            id="spinner"
-            class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-teal-700 bg-teal-50 border border-teal-200/80 px-2.5 py-1 rounded-lg"
-          >
-            Buscando...
-          </span>
-        </div>
-
-        <!-- Selector de Catálogo con Color al Pasar Cursor y al Seleccionar -->
-        <div class="grid grid-cols-1 xs:grid-cols-3 sm:grid-cols-3 gap-1.5 bg-slate-100/90 p-1.5 rounded-2xl border border-slate-200/60 shrink-0 tabular-nums">
-          <button
-            type="button"
-            data-tipo="TODOS"
-            class="filter-btn min-h-[42px] px-3.5 py-2 rounded-xl text-xs sm:text-sm transition whitespace-nowrap cursor-pointer"
-          >
-            Todos ({{ stats.TOTAL }})
-          </button>
-          <button
-            type="button"
-            data-tipo="CIE10"
-            class="filter-btn min-h-[42px] px-3.5 py-2 rounded-xl text-xs sm:text-sm transition whitespace-nowrap cursor-pointer"
-          >
-            CIE-10 ({{ stats.CIE10 }})
-          </button>
-          <button
-            type="button"
-            data-tipo="PROCEDIMIENTO"
-            class="filter-btn min-h-[42px] px-3.5 py-2 rounded-xl text-xs sm:text-sm transition whitespace-nowrap cursor-pointer"
-          >
-            CPMS ({{ stats.PROCEDIMIENTO }})
-          </button>
-        </div>
-      </div>
-
-      <!-- Filtro de Grupo y Limpiar -->
-      <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center pt-4 border-t border-slate-100">
+      
+      <!-- 1. FILTRO DE GRUPO (AHORA VA PRIMERO) -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center pb-4 border-b border-slate-100">
         <label for="groupSelect" class="md:col-span-3 lg:col-span-2 text-xs sm:text-sm font-semibold text-slate-700">
           Grupo de enfermedades:
         </label>
@@ -147,6 +99,56 @@
         </div>
       </div>
 
+      <!-- 2. BUSCADOR Y BOTONES (AHORA VAN DESPUÉS DEL FILTRO) -->
+      <div class="flex flex-col xl:flex-row gap-3.5 items-stretch xl:items-center">
+        <!-- Buscador -->
+        <div class="relative flex-1 min-w-0">
+          <div class="pointer-events-none absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
+            </svg>
+          </div>
+          <input
+            id="searchInput"
+            type="search"
+            placeholder="Buscar por código (ej. A000, 99499) o descripción (ej. telemedicina, colera, faringitis)..."
+            class="w-full pl-11 pr-28 py-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 text-sm sm:text-base text-slate-900 placeholder:text-slate-400 transition"
+            autocomplete="off"
+          />
+          <span
+            id="spinner"
+            class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-teal-700 bg-teal-50 border border-teal-200/80 px-2.5 py-1 rounded-lg"
+          >
+            Buscando...
+          </span>
+        </div>
+
+        <!-- Selector de Catálogo -->
+        <div class="grid grid-cols-1 xs:grid-cols-3 sm:grid-cols-3 gap-1.5 bg-slate-100/90 p-1.5 rounded-2xl border border-slate-200/60 shrink-0 tabular-nums">
+          <button
+            type="button"
+            data-tipo="TODOS"
+            class="filter-btn min-h-[42px] px-3.5 py-2 rounded-xl text-xs sm:text-sm transition whitespace-nowrap cursor-pointer"
+          >
+            Todos ({{ stats.TOTAL }})
+          </button>
+          <button
+            type="button"
+            data-tipo="CIE10"
+            class="filter-btn min-h-[42px] px-3.5 py-2 rounded-xl text-xs sm:text-sm transition whitespace-nowrap cursor-pointer"
+          >
+            CIE-10 ({{ stats.CIE10 }})
+          </button>
+          <button
+            type="button"
+            data-tipo="PROCEDIMIENTO"
+            class="filter-btn min-h-[42px] px-3.5 py-2 rounded-xl text-xs sm:text-sm transition whitespace-nowrap cursor-pointer"
+          >
+            CPMS ({{ stats.PROCEDIMIENTO }})
+          </button>
+        </div>
+      </div>
+
       <!-- Resumen de Resultados -->
       <div class="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs sm:text-sm text-slate-500 tabular-nums">
         <span id="resultCount" class="font-semibold text-slate-700">Cargando resultados...</span>
@@ -157,7 +159,7 @@
       </div>
     </section>
 
-    <!-- Catálogo Principal con Paginación de 5 y Desplazadores Pegajosos al Scroll -->
+    <!-- Catálogo Principal -->
     <section class="space-y-3.5">
       <!-- Barra Superior de Paginación -->
       <div class="flex flex-wrap items-center justify-between gap-3 px-1 tabular-nums">
@@ -180,7 +182,7 @@
         </div>
       </div>
 
-      <!-- Contenedor con Desplazadores Laterales Sticky (siguen el scroll) -->
+      <!-- Contenedor con Desplazadores Laterales -->
       <div class="flex items-start gap-2.5 lg:gap-3">
         <div class="hidden lg:flex flex-col sticky top-24 z-10 shrink-0">
           <button
@@ -194,7 +196,7 @@
         </div>
 
         <div class="flex-1 min-w-0">
-          <!-- Vista Móvil y Tablet -->
+          <!-- Vista Móvil -->
           <div id="mobileCards" class="grid grid-cols-1 md:grid-cols-2 gap-3.5 lg:hidden"></div>
 
           <!-- Vista Escritorio -->
