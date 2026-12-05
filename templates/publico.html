@@ -36,6 +36,12 @@
         radial-gradient(at 100% 100%, rgba(16, 185, 129, 0.05) 0px, transparent 50%);
       background-attachment: fixed;
       -webkit-tap-highlight-color: transparent;
+      
+      /* SOLUCIÓN PARA LA BARRA DE ESTADO (ARRIBA Y ABAJO) */
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
     }
     .tabular-nums {
       font-variant-numeric: tabular-nums;
@@ -108,8 +114,8 @@
 </head>
 <body class="text-slate-800 min-h-dvh flex flex-col antialiased selection:bg-brand-500 selection:text-white">
 
-  <!-- Navbar Superior -->
-  <header class="bg-white/90 backdrop-blur-lg border-b border-slate-200/80 sticky top-0 z-30 shadow-sm">
+  <!-- Navbar Superior (Ajustado para no chocar con la hora) -->
+  <header class="bg-white/90 backdrop-blur-lg border-b border-slate-200/80 sticky top-0 z-30 shadow-sm" style="padding-top: calc(0.5rem + env(safe-area-inset-top));">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5 flex items-center justify-between gap-3">
       <div class="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
         <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white flex items-center justify-center font-extrabold text-xl sm:text-2xl shadow-md shadow-brand-500/30 shrink-0">
@@ -138,8 +144,8 @@
     </div>
   </header>
 
-  <!-- Contenedor Principal -->
-  <main class="max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 flex-1 space-y-4 sm:space-y-6">
+  <!-- Contenedor Principal (Ajustado para no chocar con los botones de abajo) -->
+  <main class="max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 flex-1 space-y-4 sm:space-y-6" style="padding-bottom: calc(2rem + env(safe-area-inset-bottom));">
 
     <!-- Tarjeta de Búsqueda y Filtros -->
     <section class="bg-white rounded-2xl sm:rounded-3xl shadow-lg shadow-slate-200/50 border border-slate-200/60 p-3 sm:p-7 space-y-4 sm:space-y-6">
