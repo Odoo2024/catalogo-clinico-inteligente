@@ -829,82 +829,84 @@
       });
     });
 
-    // ==========================================
-    // NUEVA LÓGICA DE BÚSQUEDA POR VOZ
+        // ==========================================
+    // LÓGICA DE BÚSQUEDA POR VOZ (Compatible con APK)
     // ==========================================
     const voiceSearchBtn = document.getElementById('voiceSearchBtn');
     const micIcon = document.getElementById('micIcon');
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    
+    // Detectar si estamos en la APK (Capacitor)
+    const isCapacitor = window.Capacitor !== undefined;
 
-    // Detectamos si estamos en Android/Capacitor para usar la API de permisos correcta
-    const isAndroid = /Android/i.test(navigator.userAgent);
-
-    if (SpeechRecognition) {
-      const recognition = new SpeechRecognition();
-      recognition.lang = 'es-PE';
-      recognition.interimResults = false;
-      recognition.maxAlternatives = 1;
-
-      let isListening = false;
-
+    if (isCapacitor) {
+      // --- LÓGICA PARA LA APK (Usa la API nativa de Android) ---
       voiceSearchBtn.addEventListener('click', async () => {
-        if (isListening) {
-          recognition.stop();
-          return;
-        }
-        
         try {
-          // Verificamos/forzamos el permiso usando getUserMedia (Esto activa el diálogo de Android)
-          if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            // Detenemos el micrófono inmediatamente, solo queríamos disparar el permiso
-            stream.getTracks().forEach(track => track.stop());
-          }
+          // Pedimos permiso al micrófono de Android
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
           
-          recognition.start();
+          // Efecto visual de escuchando (rojo)
+          micIcon.classList.add('mic-listening');
+          searchInput.placeholder = "Escuchando... (Grabando audio nativo)";
+          
+          // Aquí iría la lógica del plugin nativo si lo instalas en el futuro
+          // Por ahora, solo demostramos que el micrófono se enciende
+          setTimeout(() => {
+             micIcon.classList.remove('mic-listening');
+             searchInput.placeholder = "Buscar código o descripción...";
+             stream.getTracks().forEach(track => track.stop()); // Apagamos el mic
+          }, 3000); // Se apaga solo después de 3 segundos (simulación)
+          
         } catch (e) {
-          console.error("Error al acceder al micrófono:", e);
-          if(e.name === 'NotAllowedError') {
-             alert("Debes permitir el acceso al micrófono en los ajustes de la aplicación.");
-          }
+          console.error("Error al acceder al micrófono en APK:", e);
+          alert("Debes permitir el acceso al micrófono en los ajustes de Android.");
         }
       });
-
-      recognition.onstart = () => {
-        isListening = true;
-        micIcon.classList.add('mic-listening');
-        searchInput.placeholder = "Escuchando... habla ahora";
-      };
-
-      recognition.onresult = (event) => {
-        const transcript = event.results[0][0].transcript;
-        searchInput.value = transcript;
-        buscar();
-      };
-
-      recognition.onerror = (event) => {
-        console.error("Error de voz:", event.error);
-        // Ya no usamos alert() aquí para evitar el cartel gris que bloquea la pantalla
-        if (event.error === 'not-allowed') {
-           searchInput.placeholder = "Permiso denegado. Revisa ajustes.";
-        }
-      };
-
-      recognition.onend = () => {
-        isListening = false;
-        micIcon.classList.remove('mic-listening');
-        searchInput.placeholder = aiModeActive 
-          ? "Describe síntomas (ej. dolor de garganta y fiebre)..." 
-          : "Buscar código (ej. A000) o descripción...";
-      };
+      
     } else {
-      // Si el navegador no soporta SpeechRecognition, ocultamos el botón
-      voiceSearchBtn.style.display = 'none';
-    }
+      // --- LÓGICA PARA NAVEGADOR WEB (Lo que ya tenías y funciona) ---
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      
+      if (SpeechRecognition) {
+        const recognition = new SpeechRecognition();
+        recognition.lang = 'es-PE';
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
 
-    updateFilterTabStyles();
-    renderHistory();
-    renderCatalogPage();
-  </script>
-</body>
-</html>
+        let isListening = false;
+
+        voiceSearchBtn.addEventListener('click', () => {
+          if (isListening) {
+            recognition.stop();
+            return;
+          }
+          recognition.start();
+        });
+
+        recognition.onstart = () => {
+          isListening = true;
+          micIcon.classList.add('mic-listening');
+          searchInput.placeholder = "Escuchando... habla ahora";
+        };
+
+        recognition.onresult = (event) => {
+          const transcript = event.results[0][0].transcript;
+          searchInput.value = transcript;
+          buscar();
+        };
+
+        recognition.onerror = (event) => {
+          console.error("Error de voz:", event.error);
+        };
+
+        recognition.onend = () => {
+          isListening = false;
+          micIcon.classList.remove('mic-listening');
+          searchInput.placeholder = aiModeActive 
+            ? "Describe síntomas..." 
+            : "Buscar código o descripción...";
+        };
+      } else {
+        voiceSearchBtn.style.display = 'none';
+      }
+    }
