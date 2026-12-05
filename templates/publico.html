@@ -92,7 +92,6 @@
       color: #9333ea !important;
       background-color: #faf5ff !important;
     }
-    /* Ocultar scroll horizontal en móviles */
     .no-scrollbar::-webkit-scrollbar {
       display: none;
     }
@@ -100,7 +99,6 @@
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
-    /* Ajuste para el input de búsqueda en iOS (evita zoom al enfocar) */
     @media screen and (max-width: 768px) {
       input[type="search"] {
         font-size: 16px !important;
@@ -563,7 +561,7 @@
       const slice = allCatalogItems.slice(start, end);
 
       catalogPageInfoTop.textContent = `Página ${catalogPage} de ${totalPages}`;
-      catalogPageInfoBottom.textContent = `Mostrando ${start + 1}–${end} de ${total} resultado(s)`;
+      catalogPageInfoBottom.textContent = `Mostrando ${start + 1}–${end} de ${total} resultados`;
       catalogPrevBtns.forEach(b => b.disabled = catalogPage <= 1);
       catalogNextBtns.forEach(b => b.disabled = catalogPage >= totalPages);
 
@@ -831,10 +829,15 @@
       });
     });
 
-    // Búsqueda por Voz
+    // ==========================================
+    // NUEVA LÓGICA DE BÚSQUEDA POR VOZ
+    // ==========================================
     const voiceSearchBtn = document.getElementById('voiceSearchBtn');
     const micIcon = document.getElementById('micIcon');
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    // Detectamos si estamos en Android/Capacitor para usar la API de permisos correcta
+    const isAndroid = /Android/i.test(navigator.userAgent);
 
     if (SpeechRecognition) {
       const recognition = new SpeechRecognition();
@@ -844,15 +847,26 @@
 
       let isListening = false;
 
-      voiceSearchBtn.addEventListener('click', () => {
+      voiceSearchBtn.addEventListener('click', async () => {
         if (isListening) {
           recognition.stop();
           return;
         }
+        
         try {
+          // Verificamos/forzamos el permiso usando getUserMedia (Esto activa el diálogo de Android)
+          if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            // Detenemos el micrófono inmediatamente, solo queríamos disparar el permiso
+            stream.getTracks().forEach(track => track.stop());
+          }
+          
           recognition.start();
         } catch (e) {
-          console.error("Error al iniciar el micrófono:", e);
+          console.error("Error al acceder al micrófono:", e);
+          if(e.name === 'NotAllowedError') {
+             alert("Debes permitir el acceso al micrófono en los ajustes de la aplicación.");
+          }
         }
       });
 
@@ -870,8 +884,9 @@
 
       recognition.onerror = (event) => {
         console.error("Error de voz:", event.error);
+        // Ya no usamos alert() aquí para evitar el cartel gris que bloquea la pantalla
         if (event.error === 'not-allowed') {
-          alert("Por favor, permite el acceso al micrófono en tu navegador.");
+           searchInput.placeholder = "Permiso denegado. Revisa ajustes.";
         }
       };
 
@@ -883,6 +898,7 @@
           : "Buscar código (ej. A000) o descripción...";
       };
     } else {
+      // Si el navegador no soporta SpeechRecognition, ocultamos el botón
       voiceSearchBtn.style.display = 'none';
     }
 
